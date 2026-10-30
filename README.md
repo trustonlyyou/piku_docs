@@ -29,12 +29,27 @@ docs/
 
 ---
 
-## 1. 새 환경(자택)에서 처음 한 번
+## 0. 두 환경과 경로 규칙
+
+| 장소 | OS | 프로젝트 루트 |
+| --- | --- | --- |
+| 사무실 | Windows | `D:\Users\project\` |
+| 자택 | **Mac** | `~/project/` |
+
+문서와 AI 요청문의 경로는 **사무실(Windows) 기준**으로 쓰여 있다. 자택에서는 `D:\Users\project\` 를 `~/project/` 로, `\` 를 `/` 로 바꿔 읽는다. AI에게 보낼 때는 요청문 첫 줄에 아래 한 줄을 덧붙이면 알아서 바꿔 읽는다.
+
+```text
+이 문서의 경로 D:\Users\project\ 는 이 컴퓨터에서 ~/project/ 야. 그렇게 바꿔 읽어.
+```
+
+루트 아래 폴더 이름(`docs`, `piku_admin`, `piku_shop`, `piku_api`)은 양쪽이 같아야 한다.
+
+## 1. 새 환경(자택 Mac)에서 처음 한 번
 
 ### 받기
 
 ```bash
-cd D:\Users\project
+mkdir -p ~/project && cd ~/project
 git clone https://github.com/trustonlyyou/piku_docs.git docs
 git clone https://github.com/trustonlyyou/piku_admin.git
 git clone https://github.com/trustonlyyou/piku_shop.git
@@ -42,16 +57,27 @@ git clone https://github.com/trustonlyyou/piku_api.git
 cd piku_api && git checkout feature/offline-store-api
 ```
 
-폴더 이름은 사무실과 같게 둔다 (`D:\Users\project\docs`, `piku_admin`, `piku_shop`, `piku_api`). 문서 안의 경로와 AI 요청문이 이 경로를 기준으로 쓰여 있다.
+### 설치 (Mac)
 
-### 설치
+```bash
+# Homebrew가 없으면 https://brew.sh 안내대로 먼저 설치
+brew install node                 # Node.js LTS
+brew install --cask temurin@25    # JDK 25 (piku_api의 toolchain과 같은 버전)
+brew install --cask docker        # Docker Desktop — 설치 후 한 번 실행해 켜 둔다
+```
 
-| 무엇 | 왜 |
-| --- | --- |
-| Node.js (LTS) | admin·shop. 각 폴더에서 `npm install` |
-| JDK 25 | piku_api. `./gradlew`가 알아서 쓰지 못하면 `JAVA_HOME` 설정 |
-| Docker Desktop | piku_api 통합 테스트(Testcontainers)와 로컬 MySQL |
-| Claude Code (데스크톱 앱) | AI 세션 |
+| 무엇 | 왜 | 확인 |
+| --- | --- | --- |
+| Node.js (LTS) | admin·shop. 각 폴더에서 `npm install` | `node -v` |
+| JDK 25 | piku_api. `./gradlew`가 못 찾으면 `export JAVA_HOME=$(/usr/libexec/java_home -v 25)` | `java -version` |
+| Docker Desktop | piku_api 통합 테스트(Testcontainers)와 로컬 MySQL. **켜져 있어야** 테스트가 돈다 | `docker ps` |
+| Claude Code (데스크톱 앱) | AI 세션 | |
+
+### Mac에서 주의할 것
+
+- git 줄바꿈: Windows에서 커밋한 파일에 CRLF 경고가 나도 무시해도 된다. 섞이는 게 싫으면 Mac에서 `git config --global core.autocrlf input`.
+- 한글 파일 이름(`0.설계`, `매장데모_설계.md`): Mac git은 기본값(`core.precomposeunicode=true`)이면 문제없다. 파일이 "수정됨"으로 계속 뜨면 이 설정을 확인한다.
+- 명령은 Git Bash가 아니라 macOS 터미널(zsh)에서 그대로 쓴다. 아래 명령들은 둘 다에서 동작한다.
 
 ### 로컬 MySQL (한 번만)
 
@@ -76,7 +102,7 @@ docker run -d --name piku-mysql -e MYSQL_DATABASE=piku -e MYSQL_USER=piku -e MYS
 **다른 곳에서 올린 것을 먼저 받는다. 받기 전에 작업을 시작하지 않는다.**
 
 ```bash
-cd D:\Users\project
+cd ~/project          # 사무실(Git Bash)은 cd /d/Users/project
 for d in docs piku_admin piku_shop piku_api; do echo "== $d"; git -C $d status -sb | head -1; git -C $d pull --ff-only; done
 ```
 
@@ -86,7 +112,7 @@ for d in docs piku_admin piku_shop piku_api; do echo "== $d"; git -C $d status -
 받은 뒤:
 
 1. `docs/0.설계/오프라인/작업현황.md`의 **현재 상태 · 다음 할 일**을 읽는다. 지난 작업 장소에서 어디까지 했는지 여기에 있다.
-2. 설계 세션: `D:\Users\project\docs\0.설계\오프라인` 폴더에서 Claude Code 세션을 열고 `작업현황.md` 맨 위의 **"새 AI 세션에 처음 보낼 말"**을 붙여 넣는다.
+2. 설계 세션: `docs/0.설계/오프라인` 폴더에서 Claude Code 세션을 열고 `작업현황.md` 맨 위의 **"새 AI 세션에 처음 보낼 말"**을 붙여 넣는다 (Mac이면 경로 한 줄 포함).
 3. 프로젝트 세션: 필요한 프로젝트 폴더(`piku_admin` 등)에서 세션을 열고, `작업현황.md`에 있는 해당 요청문을 복사해 보낸다.
 
 AI 세션은 장소를 옮길 수 없다. 매번 새로 열고 문서로 이어 준다. 그래서 문서가 최신이어야 한다.
@@ -105,16 +131,16 @@ AI 세션은 장소를 옮길 수 없다. 매번 새로 열고 문서로 이어 
 2. **세션 내보내기** — 오늘 쓴 세션(설계·admin·shop·api)을 각각 세션 메뉴의 Export(또는 AI에게 "이 세션을 내보내 줘")로 zip을 받아 `docs/sessions/`에 넣는다. 이름: `YYYY-MM-DD_프로젝트_내용.zip` (예: `2026-11-02_api_통합테스트.zip`). 세션이 아직 안 끝났어도 그날 분량을 올린다.
 3. **코드 커밋·푸시** — 프로젝트별로 (각 프로젝트 AI에게 "지금까지 작업을 커밋해 줘"라고 해도 된다):
    ```bash
-   cd D:\Users\project\piku_api && git status && git add -A && git commit -m "..." && git push
+   cd ~/project/piku_api && git status && git add -A && git commit -m "..." && git push
    ```
    admin·shop도 같게. **커밋하지 않은 변경을 남기고 자리를 뜨지 않는다.**
 4. **문서 커밋·푸시** — 마지막에:
    ```bash
-   cd D:\Users\project\docs && git add -A && git commit -m "docs: YYYY-MM-DD 작업현황 갱신, 세션 기록" && git push
+   cd ~/project/docs && git add -A && git commit -m "docs: YYYY-MM-DD 작업현황 갱신, 세션 기록" && git push
    ```
 5. 확인:
    ```bash
-   cd D:\Users\project
+   cd ~/project
    for d in docs piku_admin piku_shop piku_api; do echo "== $d"; git -C $d status -sb | head -1; done
    ```
    네 줄 모두 `## 브랜치...origin/브랜치` 뒤에 `[ahead …]`나 `[behind …]`가 없고, 아래에 바뀐 파일이 없어야 끝난 것이다.
