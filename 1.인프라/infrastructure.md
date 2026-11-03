@@ -4,6 +4,7 @@
 > 대상: 오라파(카드 뽑기) 오프라인 매장 서비스
 > 상태: 1차 설계 확정, EC2 1대 기본 세팅 완료, 나머지 구축 진행 중
 > 갱신: 2026-11-03 — 1단계(계정 보안) 완료, 2단계(EC2 마무리) 완료(종료 방지만 보류), 3단계 IAM 역할 연결 완료(범위 축소는 5단계 후)
+> 검토: 2026-11-03 (사무실, 설계 세션) — **Docker 배포로 확정**(결정기록 9장). 코드와 맞춘 것: Java 25 이미지, actuator 없음, `piku_app`에 DDL 권한(Flyway), 이미지 업로드는 API 경유(Presigned 아님), 포트 3100/3200, 8080·컨테이너 포트는 127.0.0.1에만, nginx에 admin IP 제한·XFF 전달, RDS 파라미터·AZ. 이 파일이 인프라의 기준이고 `0.설계/오프라인/인프라.md`(v1)는 여기로 안내만 한다
 
 ---
 
@@ -15,10 +16,10 @@
                       │                                              │
  [관리자 사이트] ─────▶│  EC2 (t3.small, Ubuntu 26.04)                 │
  [매장 화면]     ─────▶│   ├─ nginx (호스트 설치, 80/443 분기)          │
-                      │   └─ Docker Compose                          │
+                      │   └─ Docker Compose (127.0.0.1에만)           │
                       │        ├─ piku-api    (Spring Boot, :8080)    │
-                      │        ├─ piku-admin  (Next.js, :3000)        │
-                      │        └─ piku-store  (Next.js, :3001)        │
+                      │        ├─ piku-admin  (Next.js, :3100)        │
+                      │        └─ piku-store  (Next.js, :3200)        │
                       │              │ 3306 (프라이빗)                 │
                       │              ▼                               │
                       │  RDS for MySQL (db.t4g.micro, 비공개)         │
@@ -34,7 +35,7 @@
 | 리전 | ap-northeast-2 (서울) | |
 | 앱 서버 | EC2 1대 (t3.small) | Docker 컨테이너 3개 + nginx |
 | DB | Amazon RDS for MySQL (db.t4g.micro) | EC2+Docker MySQL 대신 RDS (§6) |
-| 이미지 저장 | S3 + CloudFront | 관리자 업로드 이미지, Presigned URL |
+| 이미지 저장 | S3 + CloudFront | 관리자 업로드 이미지. 업로드는 브라우저 → admin → `piku_api` → S3 (Presigned 아님, §6-2) |
 | 배포 | Docker 이미지 → GHCR → 서버 pull | **서버에서 build 금지** (메모리 부족) |
 | 도메인 | 미구매 — 고객사 명의 구매 권장 | HTTPS(9단계) 전까지 IP로 운영 가능 |
 
@@ -90,29 +91,32 @@
 
 ### 4단계. RDS (콘솔, 15분 + 생성 대기 10분)
 - [ ] RDS → 데이터베이스 생성 → 표준 생성 → MySQL 8.x → 템플릿 프리 티어(없으면 개발/테스트)
-- [ ] `db.t4g.micro`, gp3 20 GiB, Single-AZ
+- [ ] `db.t4g.micro`, gp3 20 GiB, Single-AZ, **가용 영역 `ap-northeast-2a`**(EC2와 같은 AZ, 전송 비용 0)
 - [ ] 연결: "EC2 컴퓨팅 리소스에 연결" → piku 인스턴스 (SG 자동), 퍼블릭 액세스 **아니요**
 - [ ] 백업 보존 7일, 삭제 방지 ON, 마스터 암호 Secrets Manager 관리
+- [ ] **파라미터 그룹**(새로 만들어 연결): `time_zone=UTC`, `character_set_server=utf8mb4`, `collation_server=utf8mb4_0900_ai_ci` (API는 `connectionTimeZone=UTC`로 접속, 설계 3.4)
 - [ ] 확인: `sudo apt install -y mysql-client && mysql -h <엔드포인트> -u admin -p`
-- [ ] 계정 생성
+- [ ] DB·계정 생성. **`piku_app`은 DDL까지 필요**(API 기동 시 Flyway가 표를 만들고 고친다. SELECT/INSERT/UPDATE/DELETE만 주면 첫 기동이 실패)
   ```sql
+  CREATE DATABASE piku CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
   CREATE USER 'piku_app'@'172.31.%' IDENTIFIED BY '...';
-  GRANT SELECT, INSERT, UPDATE, DELETE ON piku.* TO 'piku_app'@'172.31.%';
+  GRANT ALL PRIVILEGES ON piku.* TO 'piku_app'@'172.31.%';
   CREATE USER 'piku_ro'@'172.31.%' IDENTIFIED BY '...';
   GRANT SELECT ON piku.* TO 'piku_ro'@'172.31.%';
   ```
 
 ### 5단계. S3 + CloudFront (콘솔, 20분)
-- [ ] S3 버킷 `piku-images-prod`, 서울, 퍼블릭 액세스 차단 전부 ON
-- [ ] 권한 → CORS: 관리자 도메인에서 `PUT` 허용
-- [ ] CloudFront 배포 생성 → 원본 S3 → OAC 생성 → 안내되는 버킷 정책 적용
+- [ ] S3 버킷 `piku-images-prod`, 서울, 퍼블릭 액세스 차단 전부 ON, 버전 관리 ON
+- [ ] CORS는 **필요 없음**(브라우저가 S3에 직접 올리지 않는다. 업로드는 `piku_api`가 IAM 역할로 PutObject)
+- [ ] CloudFront 배포 생성 → 원본 S3 → OAC 생성 → 안내되는 버킷 정책 적용 → 도메인을 `.env.api`의 `MEDIA_BASE_URL`에
 - [ ] 3단계 IAM 정책 범위 축소
 
 ### 6단계. Docker 로컬 학습 (로컬, 2~3일)
 - [ ] Docker Desktop 설치
-- [ ] Spring API: Dockerfile 추가 → `./gradlew bootJar && docker build -t piku-api . && docker run -p 8080:8080 piku-api`
-- [ ] Next.js: `next.config.js`에 `output: 'standalone'` + Dockerfile → 동일 확인
-- [ ] 로컬 `docker-compose.yml`로 3개 `docker compose up`
+- [ ] Spring API: Dockerfile 추가(**Java 25**, §4) + `S3MediaStorage` + `application-prod.properties` → `./gradlew bootJar && docker build -t piku-api . && docker run -p 8080:8080 piku-api`
+- [ ] Next.js(admin·shop): `next.config.ts`에 `output: 'standalone'` + Dockerfile → 동일 확인
+- [ ] 로컬 `docker-compose.yml`로 3개 `docker compose up` (로컬 MySQL 컨테이너 `piku-mysql`에 붙여서)
+- [ ] 코드는 각 프로젝트 세션에 맡긴다(결정기록 6장). 요청문은 작업현황.md 5번
 
 ### 7단계. 서버 Docker 세팅 (SSH, 20분)
 - [ ] 설치
@@ -123,13 +127,16 @@
   sudo mkdir -p /opt/piku && sudo chown ubuntu:ubuntu /opt/piku
   ```
 - [ ] `/opt/piku/docker-compose.yml`, `.env.api`, `.env.admin`, `.env.store` 배치
-- [ ] `.env.api`에 RDS 엔드포인트 + `piku_app` 계정
-- [ ] nginx: `admin.<도메인>` → :3000, `store.<도메인>` → :3001, `/api` → :8080 (도메인 전에는 IP 기준 location 분기)
+- [ ] `.env.api`: `DB_URL`(RDS 엔드포인트, `connectionTimeZone=UTC`)·`DB_USERNAME=piku_app`·`DB_PASSWORD`, `JWT_SECRET`, `ADMIN_SUPER_PASSWORD`·`ADMIN_STORE_PASSWORD`, `MEDIA_BASE_URL`(CloudFront), `SPRING_PROFILES_ACTIVE=prod`. `.env.admin`·`.env.store`: `PIKU_API_URL=http://api:8080`(compose 네트워크 이름), `NODE_ENV=production`, store는 `STORE_IDLE_SECONDS`. 파일 권한 600
+- [ ] nginx: `admin.<도메인>` → 127.0.0.1:3100, `<도메인>`(매장) → 127.0.0.1:3200. **`/api`는 밖으로 내지 않는다**(브라우저는 API를 직접 부르지 않고 admin·shop 서버가 내부에서 호출). 도메인 전에는 IP 기준 location 분기
+- [ ] nginx admin 서버 블록에 `allow <매장 IP>; allow <사무실 IP>; deny all;` (매장이 고정 IP가 아니면 보류)
+- [ ] nginx 두 블록 모두 `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; X-Real-IP $remote_addr; X-Forwarded-Proto $scheme; Host $host;` (API가 XFF로 등록 코드 시도 제한·작업 기록 IP를 읽는다)
 
 ### 8단계. 레지스트리 + 첫 배포 (30분)
 - [ ] 로컬 `docker login ghcr.io` → 이미지 3개 build & push (`ghcr.io/<org>/piku-{api,admin,store}:latest`)
 - [ ] 서버 `docker login ghcr.io` (읽기 토큰) → `cd /opt/piku && docker compose pull && docker compose up -d`
-- [ ] `docker compose ps` 3개 running, `curl localhost:8080/actuator/health`
+- [ ] `docker compose ps` 3개 running. API 확인은 `curl -i 127.0.0.1:8080/api/admin/me` → **401이면 정상**(API에 actuator가 없다. 넣고 싶으면 `spring-boot-starter-actuator`를 추가하고 health만 노출). admin은 `curl -I 127.0.0.1:3100/login` 200
+- [ ] 첫 기동 로그에서 Flyway `V1`~`V3` 적용 확인: `docker compose logs api | grep -i flyway`
 
 ### 9단계. 도메인 + HTTPS (20분)
 - [ ] 도메인 구매 — 고객사 명의 권장 (가비아/호스팅케이알, Route 53, Cloudflare 중 택1). 고객사 기존 도메인이 있으면 서브도메인만 추가
@@ -151,13 +158,14 @@
 
 ## 4. 배포 파일
 
-### Spring Boot `Dockerfile`
+### Spring Boot `Dockerfile` (`piku_api`는 **Java 25**)
 ```dockerfile
-FROM eclipse-temurin:17-jre
+FROM eclipse-temurin:25-jre
 WORKDIR /app
 COPY build/libs/*.jar app.jar
 ENTRYPOINT ["java", "-Xms256m", "-Xmx512m", "-jar", "app.jar"]
 ```
+`build/libs`에 `-plain.jar`가 같이 생기면 `COPY build/libs/piku_api-*[!n].jar` 대신 `bootJar`만 남기도록 `jar { enabled = false }`를 두거나 파일명을 지정한다.
 
 ### Next.js `Dockerfile` (`output: 'standalone'` 필요)
 ```dockerfile
@@ -173,9 +181,11 @@ WORKDIR /app
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
+ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
 EXPOSE 3000
 CMD ["node", "server.js"]
 ```
+`piku_admin`은 `public/`이 비어 있다. 빈 폴더는 git에 남지 않으므로 `.gitkeep`을 두거나 그 `COPY` 줄을 뺀다.
 
 ### 서버 `/opt/piku/docker-compose.yml`
 ```yaml
@@ -183,24 +193,27 @@ services:
   api:
     image: ghcr.io/<org>/piku-api:latest
     env_file: .env.api
-    ports: ["8080:8080"]
+    ports: ["127.0.0.1:8080:8080"]   # nginx도 안 거침. 호스트 안에서 확인용
     restart: always
     mem_limit: 700m
 
   admin:
     image: ghcr.io/<org>/piku-admin:latest
-    env_file: .env.admin
-    ports: ["3000:3000"]
+    env_file: .env.admin             # PIKU_API_URL=http://api:8080
+    ports: ["127.0.0.1:3100:3000"]
+    depends_on: [api]
     restart: always
     mem_limit: 300m
 
-  store:
+  store:                             # 저장소 이름은 piku_shop
     image: ghcr.io/<org>/piku-store:latest
-    env_file: .env.store
-    ports: ["3001:3000"]
+    env_file: .env.store             # PIKU_API_URL=http://api:8080
+    ports: ["127.0.0.1:3200:3000"]
+    depends_on: [api]
     restart: always
     mem_limit: 300m
 ```
+포트를 `127.0.0.1`에 묶는 이유: Docker는 ufw를 우회해 `0.0.0.0`에 열린 포트를 그대로 내보낸다. 보안 그룹이 막더라도 이중으로.
 
 ### 운영 명령
 ```bash
@@ -235,14 +248,15 @@ RDS는 퍼블릭 액세스 OFF + 보안 그룹(앱 서버 SG만 3306)으로 외�
 
 ### 6-2. 이미지: S3 + CloudFront (EC2 디스크 대신)
 - EC2 디스크는 인스턴스 교체·증설 시 이미지가 따라가지 않고, 앱 서버가 이미지 트래픽까지 받음
-- Presigned URL: API는 URL만 발급, 브라우저가 S3에 직접 PUT → 서버 부하 없음
-- DB에는 S3 키만 저장 (`orapa/{gameId}/{uuid}.webp`)
-- 허용 contentType: `image/png`, `image/jpeg`, `image/webp`
+- **업로드 흐름은 지금 코드 그대로**: 브라우저 → admin 서버(`/api/store/media`) → `piku_api` `POST /api/admin/store/media` → `MediaStorage`. 운영에서는 `S3MediaStorage`(AWS SDK v2, EC2 IAM 역할로 인증)가 PutObject, 로컬은 `LocalDiskMediaStorage`. 10MB 이하라 서버 경유로 충분. Presigned URL 직접 업로드는 트래픽이 늘면 그때(설계 3.4)
+- DB `media.storage_key`에는 키만: 지금 규칙 **`store/{yyyy}/{MM}/{uuid}.{확장자}`** 그대로. 화면 URL은 `MEDIA_BASE_URL`(CloudFront) + 키
+- 허용 형식은 API의 `ImageProbe`가 정한다(png·jpeg·webp 등). 확장자는 실제 바이트로 판별
 
 ### 6-3. 배포: Docker (jar+systemd 대신)
 - 서버에 JDK/Node 설치 불필요, 로컬·서버 환경 일치, 컨테이너별 `mem_limit`로 격리
 - Docker 데몬이 systemd 서비스로 돌고 `restart: always`로 재부팅·장애 시 자동 복구
 - 빌드는 반드시 로컬/CI에서 — 서버 build 시 메모리 부족
+- 설계 3.4의 처음 안(산출물 scp + systemd 3개)은 2026-11-03에 이것으로 바꿨다(결정기록 9장). 비용은 Docker 학습(6단계)과 Dockerfile 3개. 배포 순서는 같다: `api` 먼저(기동 시 Flyway) → admin·store, 영업시간 밖에
 
 ### 6-4. 사양: 작게 시작, 모니터링 후 증설
 | 리소스 | 시작 | 증설 기준 | 증설 대상 |
