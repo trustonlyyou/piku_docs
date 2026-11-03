@@ -4,6 +4,7 @@
 > 대상: 오라파(카드 뽑기) 오프라인 매장 서비스
 > 상태: 1차 설계 확정, EC2 1대 기본 세팅 완료, 나머지 구축 진행 중
 > 갱신: 2026-11-03 — 1단계(계정 보안) 완료, 2단계(EC2 마무리) 완료(종료 방지만 보류), 3단계 IAM 역할 연결 완료(범위 축소는 5단계 후)
+> 갱신: 2026-11-04 — 4단계 RDS `piku-db` 생성·앱 계정까지 완료(백업 1일은 무료 플랜 제한)
 > 검토: 2026-11-03 (사무실, 설계 세션) — **Docker 배포로 확정**(결정기록 9장). 코드와 맞춘 것: Java 25 이미지, actuator 없음, `piku_app`에 DDL 권한(Flyway), 이미지 업로드는 API 경유(Presigned 아님), 포트 3100/3200, 8080·컨테이너 포트는 127.0.0.1에만, nginx에 admin IP 제한·XFF 전달, RDS 파라미터·AZ. 이 파일이 인프라의 기준이고 `0.설계/오프라인/인프라.md`(v1)는 여기로 안내만 한다
 
 ---
@@ -89,21 +90,25 @@
 - [x] EC2 → 작업 → 보안 → IAM 역할 수정 → 연결 (2026-11-03)
 - [ ] (5단계 후) 정책을 `piku-images-prod` 버킷으로 범위 축소
 
-### 4단계. RDS (콘솔, 15분 + 생성 대기 10분)
-- [ ] RDS → 데이터베이스 생성 → 표준 생성 → MySQL 8.x → 템플릿 프리 티어(없으면 개발/테스트)
-- [ ] `db.t4g.micro`, gp3 20 GiB, Single-AZ, **가용 영역 `ap-northeast-2a`**(EC2와 같은 AZ, 전송 비용 0)
-- [ ] 연결: "EC2 컴퓨팅 리소스에 연결" → piku 인스턴스 (SG 자동), 퍼블릭 액세스 **아니요**
-- [ ] 백업 보존 7일, 삭제 방지 ON, 마스터 암호 Secrets Manager 관리
-- [ ] **파라미터 그룹**(새로 만들어 연결): `time_zone=UTC`, `character_set_server=utf8mb4`, `collation_server=utf8mb4_0900_ai_ci` (API는 `connectionTimeZone=UTC`로 접속, 설계 3.4)
-- [ ] 확인: `sudo apt install -y mysql-client && mysql -h <엔드포인트> -u admin -p`
-- [ ] DB·계정 생성. **`piku_app`은 DDL까지 필요**(API 기동 시 Flyway가 표를 만들고 고친다. SELECT/INSERT/UPDATE/DELETE만 주면 첫 기동이 실패)
-  ```sql
-  CREATE DATABASE piku CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-  CREATE USER 'piku_app'@'172.31.%' IDENTIFIED BY '...';
-  GRANT ALL PRIVILEGES ON piku.* TO 'piku_app'@'172.31.%';
-  CREATE USER 'piku_ro'@'172.31.%' IDENTIFIED BY '...';
-  GRANT SELECT ON piku.* TO 'piku_ro'@'172.31.%';
-  ```
+### 4단계. RDS (콘솔, 15분 + 생성 대기 10분) — 2026-11-04 완료
+- [x] RDS → 데이터베이스 생성 → **전체 구성**(빠른 구성 아님) → MySQL **8.4.11** → 템플릿 프리 티어
+- [x] `db.t4g.micro`, **gp2** 20 GiB(프리 티어는 gp2만), 자동 조정 최대 **50 GiB**(기본 1000이면 폭주 시 요금 폭탄), Single-AZ, `ap-northeast-2a`
+- [x] 연결: "EC2 컴퓨팅 리소스에 연결" → `piku-prod`, 퍼블릭 액세스 **아니요**. 보안 그룹 `rds-ec2-2`(DB) ↔ `ec2-rds-2`(EC2)
+- [x] 백업 보존 **1일**(무료 플랜 최대. 7일은 "exceeds the maximum available to free tier" 오류) → **유료 전환 후 7일로 수정**, 삭제 방지 ON, 마스터 암호 Secrets Manager
+- [x] 향상된 모니터링·로그 내보내기·RDS 프록시·확장 지원 끔, Database Insights 표준
+- [x] **파라미터 그룹**: 기본 `default.mysql8.4` 그대로 사용. 확인 결과 `time_zone=UTC`, `character_set_server=utf8mb4`, `collation_server=utf8mb4_0900_ai_ci`라 새로 만들지 않음(2026-11-04)
+- [x] 확인: EC2에서 `mysql -h <엔드포인트> -u admin -p` → 8.4.11, DB `piku` 있음(초기 DB 이름으로 생성)
+- [x] 계정 생성: `piku_app` = `piku.*`에 SELECT·INSERT·UPDATE·DELETE·CREATE·DROP·REFERENCES·INDEX·ALTER(Flyway용 DDL 포함), `piku_ro` = SELECT. `piku_app`으로 접속 확인(`piku_app@172.31.%`, `piku`)
+
+| RDS | 값 |
+|---|---|
+| 식별자 | `piku-db` |
+| 엔드포인트 | `piku-db.c96064ge22lf.ap-northeast-2.rds.amazonaws.com:3306` |
+| 마스터 | `admin`, 암호는 Secrets Manager `rds!db-b5cf9e30-…` (콘솔 → 보안 암호 값 검색) |
+| 앱 계정 | `piku_app`(앱), `piku_ro`(조회) — 암호는 비밀번호 관리자에만. 문서·채팅에 쓰지 않음 |
+
+- 생성 중 실패 흔적: 첫 시도(백업 7일 오류)가 서브넷 `172.31.65.0/25`를 남겨 두 번째 자동 연결이 CIDR 충돌로 실패 → 생성 후 **작업 → EC2 연결 설정**으로 다시 연결. 쓰지 않는 보안 그룹(`rds-ec2-1`, `ec2-rds-1` 등)과 EC2에 붙은 `ec2-rds-1`, DB의 `default`는 정리 대상(요금 없음)
+- EC2 IAM 역할에는 Secrets Manager 권한이 없다. 콘솔 "연결 단계" 스니펫(aws CLI + jq)은 EC2에서 안 됨
 
 ### 5단계. S3 + CloudFront (콘솔, 20분)
 - [ ] S3 버킷 `piku-images-prod`, 서울, 퍼블릭 액세스 차단 전부 ON, 버전 관리 ON
