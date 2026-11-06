@@ -5,7 +5,7 @@
 > 상태: 1차 설계 확정, EC2 1대 기본 세팅 완료, 나머지 구축 진행 중
 > 갱신: 2026-11-03 — 1단계(계정 보안) 완료, 2단계(EC2 마무리) 완료(종료 방지만 보류), 3단계 IAM 역할 연결 완료(범위 축소는 5단계 후)
 > 갱신: 2026-11-04 — 4단계 RDS `piku-db` 생성·앱 계정까지 완료(백업 1일은 무료 플랜 제한)
-> 갱신: 2026-11-07 — 5단계 S3·CloudFront·IAM 범위 축소 완료. **AWS 콘솔 작업(1~5단계) 끝**. 6단계 코드(Dockerfile 3개·S3MediaStorage·운영 프로필) 세 저장소 `main`에 머지·확인. 다음은 compose·nginx 초안 → 7단계 서버 세팅
+> 갱신: 2026-11-07 — 5단계 S3·CloudFront·IAM 범위 축소 완료. **AWS 콘솔 작업(1~5단계) 끝**. 6단계 코드(Dockerfile 3개·S3MediaStorage·운영 프로필) 세 저장소 `main`에 머지·확인. 배포 파일 초안 `배포/` 작성·로컬 확인. 다음은 7단계 서버 세팅(배포/README.md 순서)
 > 검토: 2026-11-03 (사무실, 설계 세션) — **Docker 배포로 확정**(결정기록 9장). 코드와 맞춘 것: Java 25 이미지, actuator 없음, `piku_app`에 DDL 권한(Flyway), 이미지 업로드는 API 경유(Presigned 아님), 포트 3100/3200, 8080·컨테이너 포트는 127.0.0.1에만, nginx에 admin IP 제한·XFF 전달, RDS 파라미터·AZ. 이 파일이 인프라의 기준이고 `0.설계/오프라인/인프라.md`(v1)는 여기로 안내만 한다
 
 ---
@@ -126,11 +126,12 @@
 - [x] Spring API(`main` `02d19c4`): Dockerfile(`eclipse-temurin:25-jre`, 비root, 기본 프로필 prod) + `S3MediaStorage`(`piku.media.storage=local|s3`) + `application-prod.properties`. 샘플 V3는 `db/sample`로 옮겨 dev·통합 테스트에서만
 - [x] admin(`main` `b35d733`)·shop(`main` `5584ffb`): `output: 'standalone'` + Dockerfile(포트 3100·3200). 쿠키 secure는 `COOKIE_SECURE=false`로 끌 수 있음(HTTPS 전 `http://IP` 운영용)
 - [x] 확인(설계 세션): 이미지 3개 빌드, 컨테이너로 API `/api/admin/me` 401, admin `/login` 200·목업 안내 없음, shop `/`·`/store/setup`·`/online` 200. **prod 프로필로 빈 DB에 기동 → V1·V2만, 샘플 오리파 0개, `super`·`store` 생성**
-- [ ] 로컬 `docker-compose.yml`로 3개 함께 띄우기 → 7단계 초안(`docs/1.인프라/배포/`)과 같이
-- [ ] **운영 이미지는 `--platform linux/amd64`로 빌드**(EC2는 x86_64, Mac은 arm64). shop README에는 이 안내가 아직 없음
+- [x] 로컬에서 [배포/docker-compose.yml](배포/docker-compose.yml) + nginx 컨테이너로 3개 함께 띄워 확인(2026-11-07): api 401, 매장 주소 `/store` 200·`/online`·`/oripa` 404, IP로 오면 매장으로 302, 관리자 `/login` 200. 메모리 api 420MiB·admin 51MiB·store 50MiB
+- [ ] **운영 이미지는 `--platform linux/amd64`로 빌드**(EC2는 x86_64, Mac은 arm64) → [배포/build-push.sh](배포/build-push.sh)가 한다. shop README에는 이 안내가 아직 없음
 - [ ] S3 업로드는 EC2에서만 확인 가능(IAM 역할). 컨테이너에서 역할 자격 증명을 못 받으면 EC2 메타데이터 hop limit을 2로
 
 ### 7단계. 서버 Docker 세팅 (SSH, 20분)
+> **설정 파일과 순서는 [배포/README.md](배포/README.md)** (compose·`.env.*.example`·nginx·`deploy.sh`·`build-push.sh`, 2026-11-07). 도메인 전에는 sslip.io 이름(`52-78-99-83.sslip.io`=매장, `admin.52-78-99-83.sslip.io`=관리자)으로 나누고 `COOKIE_SECURE=false`. 아래 체크는 서버에 적용하면서 표시한다
 - [ ] 설치
   ```bash
   curl -fsSL https://get.docker.com | sudo sh
