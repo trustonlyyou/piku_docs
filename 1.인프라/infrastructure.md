@@ -5,6 +5,7 @@
 > 상태: 1차 설계 확정, EC2 1대 기본 세팅 완료, 나머지 구축 진행 중
 > 갱신: 2026-11-03 — 1단계(계정 보안) 완료, 2단계(EC2 마무리) 완료(종료 방지만 보류), 3단계 IAM 역할 연결 완료(범위 축소는 5단계 후)
 > 갱신: 2026-11-04 — 4단계 RDS `piku-db` 생성·앱 계정까지 완료(백업 1일은 무료 플랜 제한)
+> 갱신: 2026-11-07 — 5단계 S3·CloudFront·IAM 범위 축소 완료. **AWS 콘솔 작업(1~5단계) 끝**, 다음은 6단계(코드: Dockerfile·S3MediaStorage·운영 프로필)
 > 검토: 2026-11-03 (사무실, 설계 세션) — **Docker 배포로 확정**(결정기록 9장). 코드와 맞춘 것: Java 25 이미지, actuator 없음, `piku_app`에 DDL 권한(Flyway), 이미지 업로드는 API 경유(Presigned 아님), 포트 3100/3200, 8080·컨테이너 포트는 127.0.0.1에만, nginx에 admin IP 제한·XFF 전달, RDS 파라미터·AZ. 이 파일이 인프라의 기준이고 `0.설계/오프라인/인프라.md`(v1)는 여기로 안내만 한다
 
 ---
@@ -59,7 +60,9 @@
 | 스토리지 | `vol-08be88937aad24bae` gp3 **20 GiB**(2026-11-03, `/` 19G 확인) |
 | 키 페어 | `piku-dev-key` (ED25519, .pem) |
 | 보안 그룹 | `launch-wizard-1` — 인바운드 HTTP 80·HTTPS 443 `0.0.0.0/0`, SSH 22 자택 IP `119.67.221.132/32`만. 아웃바운드 모든 트래픽 |
-| IAM 역할 | `piku-ec2-role` (`AmazonS3FullAccess`, 버킷 생성 후 범위 축소 예정) |
+| IAM 역할 | `piku-ec2-role` — 인라인 `piku-images-prod-rw`만(버킷 하나 읽기·쓰기·삭제) |
+| 이미지 | S3 `piku-images-prod`(비공개) → CloudFront `https://d1ubav6vby7ffr.cloudfront.net`(`EA6BITPSZC86H`, OAC) |
+| DB | RDS `piku-db` — `piku-db.c96064ge22lf.ap-northeast-2.rds.amazonaws.com:3306`, DB `piku`, 계정 `piku_app`·`piku_ro` (4단계 표) |
 | 크레딧 사양 | `standard` (변경 완료) |
 | 서버 내부 | `apt upgrade` + 재부팅 완료, 스왑 2 GiB + fstab 등록 완료 |
 | 설계 결정 | RDS / S3+CloudFront / Docker 배포 / 사양 확정 |
@@ -88,7 +91,7 @@
 ### 3단계. IAM 역할 (콘솔, 5분)
 - [x] IAM → 역할 생성 → 신뢰 엔터티 EC2 → `AmazonS3FullAccess` → 이름 `piku-ec2-role` (2026-11-03)
 - [x] EC2 → 작업 → 보안 → IAM 역할 수정 → 연결 (2026-11-03)
-- [ ] (5단계 후) 정책을 `piku-images-prod` 버킷으로 범위 축소
+- [x] (5단계 후) 정책을 `piku-images-prod` 버킷으로 범위 축소 (2026-11-07, `piku-images-prod-rw`)
 
 ### 4단계. RDS (콘솔, 15분 + 생성 대기 10분) — 2026-11-04 완료
 - [x] RDS → 데이터베이스 생성 → **전체 구성**(빠른 구성 아님) → MySQL **8.4.11** → 템플릿 프리 티어
@@ -110,11 +113,13 @@
 - 생성 중 실패 흔적: 첫 시도(백업 7일 오류)가 서브넷 `172.31.65.0/25`를 남겨 두 번째 자동 연결이 CIDR 충돌로 실패 → 생성 후 **작업 → EC2 연결 설정**으로 다시 연결. 쓰지 않는 보안 그룹(`rds-ec2-1`, `ec2-rds-1` 등)과 EC2에 붙은 `ec2-rds-1`, DB의 `default`는 정리 대상(요금 없음)
 - EC2 IAM 역할에는 Secrets Manager 권한이 없다. 콘솔 "연결 단계" 스니펫(aws CLI + jq)은 EC2에서 안 됨
 
-### 5단계. S3 + CloudFront (콘솔, 20분)
-- [ ] S3 버킷 `piku-images-prod`, 서울, 퍼블릭 액세스 차단 전부 ON, 버전 관리 ON
-- [ ] CORS는 **필요 없음**(브라우저가 S3에 직접 올리지 않는다. 업로드는 `piku_api`가 IAM 역할로 PutObject)
-- [ ] CloudFront 배포 생성 → 원본 S3 → OAC 생성 → 안내되는 버킷 정책 적용 → 도메인을 `.env.api`의 `MEDIA_BASE_URL`에
-- [ ] 3단계 IAM 정책 범위 축소
+### 5단계. S3 + CloudFront (콘솔, 20분) — 2026-11-07 완료
+- [x] S3 버킷 **`piku-images-prod`**, 서울, **글로벌 네임스페이스**(콘솔 기본값 "계정 리전 네임스페이스"를 고르면 이름 뒤에 `-<계정ID>-ap-northeast-2-an`이 붙는다), 퍼블릭 액세스 차단 전부 ON, 버전 관리 ON, SSE-S3, 객체 잠금 OFF
+- [x] CORS는 **설정 안 함**(브라우저가 S3에 직접 올리지 않는다. 업로드는 `piku_api`가 IAM 역할로 PutObject)
+- [x] CloudFront 배포 `piku-images`(ID `EA6BITPSZC86H`) → 원본 S3 `piku-images-prod.s3.ap-northeast-2.amazonaws.com`, 원본 경로 없음, "프라이빗 S3 버킷 액세스 허용"(OAC, 버킷 정책 자동), 권장 캐시, **WAF 없음**(월 $14), Pay-as-you-go
+- [x] 도메인 **`https://d1ubav6vby7ffr.cloudfront.net`** → `.env.api`의 `MEDIA_BASE_URL`
+- [x] 확인: 시험 이미지가 CloudFront로 200(image/jpeg), S3 직접 주소는 403
+- [x] IAM 범위 축소: `piku-ec2-role`에 인라인 `piku-images-prod-rw`(`s3:PutObject·GetObject·DeleteObject` on `piku-images-prod/*`, `s3:ListBucket` on 버킷) 추가 → `AmazonS3FullAccess` 제거
 
 ### 6단계. Docker 로컬 학습 (로컬, 2~3일)
 - [ ] Docker Desktop 설치
