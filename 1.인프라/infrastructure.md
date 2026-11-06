@@ -5,7 +5,7 @@
 > 상태: 1차 설계 확정, EC2 1대 기본 세팅 완료, 나머지 구축 진행 중
 > 갱신: 2026-11-03 — 1단계(계정 보안) 완료, 2단계(EC2 마무리) 완료(종료 방지만 보류), 3단계 IAM 역할 연결 완료(범위 축소는 5단계 후)
 > 갱신: 2026-11-04 — 4단계 RDS `piku-db` 생성·앱 계정까지 완료(백업 1일은 무료 플랜 제한)
-> 갱신: 2026-11-07 — 5단계 S3·CloudFront·IAM 범위 축소 완료. **AWS 콘솔 작업(1~5단계) 끝**, 다음은 6단계(코드: Dockerfile·S3MediaStorage·운영 프로필)
+> 갱신: 2026-11-07 — 5단계 S3·CloudFront·IAM 범위 축소 완료. **AWS 콘솔 작업(1~5단계) 끝**. 6단계 코드(Dockerfile 3개·S3MediaStorage·운영 프로필) 세 저장소 `main`에 머지·확인. 다음은 compose·nginx 초안 → 7단계 서버 세팅
 > 검토: 2026-11-03 (사무실, 설계 세션) — **Docker 배포로 확정**(결정기록 9장). 코드와 맞춘 것: Java 25 이미지, actuator 없음, `piku_app`에 DDL 권한(Flyway), 이미지 업로드는 API 경유(Presigned 아님), 포트 3100/3200, 8080·컨테이너 포트는 127.0.0.1에만, nginx에 admin IP 제한·XFF 전달, RDS 파라미터·AZ. 이 파일이 인프라의 기준이고 `0.설계/오프라인/인프라.md`(v1)는 여기로 안내만 한다
 
 ---
@@ -121,12 +121,14 @@
 - [x] 확인: 시험 이미지가 CloudFront로 200(image/jpeg), S3 직접 주소는 403
 - [x] IAM 범위 축소: `piku-ec2-role`에 인라인 `piku-images-prod-rw`(`s3:PutObject·GetObject·DeleteObject` on `piku-images-prod/*`, `s3:ListBucket` on 버킷) 추가 → `AmazonS3FullAccess` 제거
 
-### 6단계. Docker 로컬 학습 (로컬, 2~3일)
-- [ ] Docker Desktop 설치
-- [ ] Spring API: Dockerfile 추가(**Java 25**, §4) + `S3MediaStorage` + `application-prod.properties` → `./gradlew bootJar && docker build -t piku-api . && docker run -p 8080:8080 piku-api`
-- [ ] Next.js(admin·shop): `next.config.ts`에 `output: 'standalone'` + Dockerfile → 동일 확인
-- [ ] 로컬 `docker-compose.yml`로 3개 `docker compose up` (로컬 MySQL 컨테이너 `piku-mysql`에 붙여서)
-- [ ] 코드는 각 프로젝트 세션에 맡긴다(결정기록 6장). 요청문은 작업현황.md 5번
+### 6단계. Docker 이미지 (로컬) — 2026-11-07 코드 완료
+- [x] Docker Desktop (Mac, arm64)
+- [x] Spring API(`main` `02d19c4`): Dockerfile(`eclipse-temurin:25-jre`, 비root, 기본 프로필 prod) + `S3MediaStorage`(`piku.media.storage=local|s3`) + `application-prod.properties`. 샘플 V3는 `db/sample`로 옮겨 dev·통합 테스트에서만
+- [x] admin(`main` `b35d733`)·shop(`main` `5584ffb`): `output: 'standalone'` + Dockerfile(포트 3100·3200). 쿠키 secure는 `COOKIE_SECURE=false`로 끌 수 있음(HTTPS 전 `http://IP` 운영용)
+- [x] 확인(설계 세션): 이미지 3개 빌드, 컨테이너로 API `/api/admin/me` 401, admin `/login` 200·목업 안내 없음, shop `/`·`/store/setup`·`/online` 200. **prod 프로필로 빈 DB에 기동 → V1·V2만, 샘플 오리파 0개, `super`·`store` 생성**
+- [ ] 로컬 `docker-compose.yml`로 3개 함께 띄우기 → 7단계 초안(`docs/1.인프라/배포/`)과 같이
+- [ ] **운영 이미지는 `--platform linux/amd64`로 빌드**(EC2는 x86_64, Mac은 arm64). shop README에는 이 안내가 아직 없음
+- [ ] S3 업로드는 EC2에서만 확인 가능(IAM 역할). 컨테이너에서 역할 자격 증명을 못 받으면 EC2 메타데이터 hop limit을 2로
 
 ### 7단계. 서버 Docker 세팅 (SSH, 20분)
 - [ ] 설치
