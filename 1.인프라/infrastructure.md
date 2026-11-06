@@ -5,7 +5,7 @@
 > 상태: 1차 설계 확정, EC2 1대 기본 세팅 완료, 나머지 구축 진행 중
 > 갱신: 2026-11-03 — 1단계(계정 보안) 완료, 2단계(EC2 마무리) 완료(종료 방지만 보류), 3단계 IAM 역할 연결 완료(범위 축소는 5단계 후)
 > 갱신: 2026-11-04 — 4단계 RDS `piku-db` 생성·앱 계정까지 완료(백업 1일은 무료 플랜 제한)
-> 갱신: 2026-11-07 — 5단계 S3·CloudFront·IAM 범위 축소 완료. **AWS 콘솔 작업(1~5단계) 끝**. 6단계 코드(Dockerfile 3개·S3MediaStorage·운영 프로필) 세 저장소 `main`에 머지·확인. 배포 파일 초안 `배포/` 작성·로컬 확인. 다음은 7단계 서버 세팅(배포/README.md 순서)
+> 갱신: 2026-11-07 — 5단계 S3·CloudFront·IAM 범위 축소 완료. **AWS 콘솔 작업(1~5단계) 끝**. 6단계 코드(Dockerfile 3개·S3MediaStorage·운영 프로필) 세 저장소 `main`에 머지·확인. 배포 파일 초안 `배포/` 작성·로컬 확인. **7·8단계 완료: EC2에 Docker·nginx, 첫 배포, 이미지 업로드(S3)·기기 등록까지 운영 서버에서 확인.** 다음은 9단계 도메인·HTTPS(대표 결정 대기)
 > 검토: 2026-11-03 (사무실, 설계 세션) — **Docker 배포로 확정**(결정기록 9장). 코드와 맞춘 것: Java 25 이미지, actuator 없음, `piku_app`에 DDL 권한(Flyway), 이미지 업로드는 API 경유(Presigned 아님), 포트 3100/3200, 8080·컨테이너 포트는 127.0.0.1에만, nginx에 admin IP 제한·XFF 전달, RDS 파라미터·AZ. 이 파일이 인프라의 기준이고 `0.설계/오프라인/인프라.md`(v1)는 여기로 안내만 한다
 
 ---
@@ -130,26 +130,23 @@
 - [ ] **운영 이미지는 `--platform linux/amd64`로 빌드**(EC2는 x86_64, Mac은 arm64) → [배포/build-push.sh](배포/build-push.sh)가 한다. shop README에는 이 안내가 아직 없음
 - [ ] S3 업로드는 EC2에서만 확인 가능(IAM 역할). 컨테이너에서 역할 자격 증명을 못 받으면 EC2 메타데이터 hop limit을 2로
 
-### 7단계. 서버 Docker 세팅 (SSH, 20분)
-> **설정 파일과 순서는 [배포/README.md](배포/README.md)** (compose·`.env.*.example`·nginx·`deploy.sh`·`build-push.sh`, 2026-11-07). 도메인 전에는 sslip.io 이름(`52-78-99-83.sslip.io`=매장, `admin.52-78-99-83.sslip.io`=관리자)으로 나누고 `COOKIE_SECURE=false`. 아래 체크는 서버에 적용하면서 표시한다
-- [ ] 설치
-  ```bash
-  curl -fsSL https://get.docker.com | sudo sh
-  sudo usermod -aG docker ubuntu     # 재접속 필요
-  sudo apt install -y nginx
-  sudo mkdir -p /opt/piku && sudo chown ubuntu:ubuntu /opt/piku
-  ```
-- [ ] `/opt/piku/docker-compose.yml`, `.env.api`, `.env.admin`, `.env.store` 배치
-- [ ] `.env.api`: `DB_URL`(RDS 엔드포인트, `connectionTimeZone=UTC`)·`DB_USERNAME=piku_app`·`DB_PASSWORD`, `JWT_SECRET`, `ADMIN_SUPER_PASSWORD`·`ADMIN_STORE_PASSWORD`, `MEDIA_BASE_URL`(CloudFront), `SPRING_PROFILES_ACTIVE=prod`. `.env.admin`·`.env.store`: `PIKU_API_URL=http://api:8080`(compose 네트워크 이름), `NODE_ENV=production`, store는 `STORE_IDLE_SECONDS`. 파일 권한 600
-- [ ] nginx: `admin.<도메인>` → 127.0.0.1:3100, `<도메인>`(매장) → 127.0.0.1:3200. **`/api`는 밖으로 내지 않는다**(브라우저는 API를 직접 부르지 않고 admin·shop 서버가 내부에서 호출). 도메인 전에는 IP 기준 location 분기
-- [ ] nginx admin 서버 블록에 `allow <매장 IP>; allow <사무실 IP>; deny all;` (매장이 고정 IP가 아니면 보류)
-- [ ] nginx 두 블록 모두 `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; X-Real-IP $remote_addr; X-Forwarded-Proto $scheme; Host $host;` (API가 XFF로 등록 코드 시도 제한·작업 기록 IP를 읽는다)
+### 7단계. 서버 Docker 세팅 (SSH, 20분) — 2026-11-07 완료
+> 파일과 순서는 [배포/README.md](배포/README.md). 도메인 전에는 sslip.io 이름(`52-78-99-83.sslip.io`=매장, `admin.52-78-99-83.sslip.io`=관리자), `COOKIE_SECURE=false`.
+- [x] Docker 29.9 + Compose v5.7, nginx 1.28 설치. `/opt/piku` (ubuntu 소유)
+- [x] `/opt/piku/docker-compose.yml`, `deploy.sh`, `.env.api`·`.env.admin`·`.env.store`(600) 배치. 비밀 값은 서버에서 직접 입력
+- [x] nginx `sites-available/piku.conf` + `snippets/piku-proxy.conf`, `default` 사이트 제거. IP로 오면 매장으로 302, 매장 주소는 `/store`만(온라인 404)
+- [ ] nginx admin 블록 `allow/deny` — 매장·사무실 고정 IP 확정 후(주석으로 준비됨)
+- [x] `X-Forwarded-For`는 `$remote_addr`로 덮어씀. API 로그에 사용자 IP(`ip=119.67.221.132`)가 찍히는 것 확인
+- [x] EC2 메타데이터 홉 제한 2 → 컨테이너에서 IMDS 토큰·IAM 역할 사용 확인
 
-### 8단계. 레지스트리 + 첫 배포 (30분)
-- [ ] 로컬 `docker login ghcr.io` → 이미지 3개 build & push (`ghcr.io/<org>/piku-{api,admin,store}:latest`)
-- [ ] 서버 `docker login ghcr.io` (읽기 토큰) → `cd /opt/piku && docker compose pull && docker compose up -d`
-- [ ] `docker compose ps` 3개 running. API 확인은 `curl -i 127.0.0.1:8080/api/admin/me` → **401이면 정상**(API에 actuator가 없다. 넣고 싶으면 `spring-boot-starter-actuator`를 추가하고 health만 노출). admin은 `curl -I 127.0.0.1:3100/login` 200
-- [ ] 첫 기동 로그에서 Flyway `V1`~`V3` 적용 확인: `docker compose logs api | grep -i flyway`
+### 8단계. 레지스트리 + 첫 배포 (30분) — 2026-11-07 완료
+- [x] 로컬 `docker login ghcr.io`(classic 토큰 `write:packages`) → [배포/build-push.sh](배포/build-push.sh)와 같은 방식으로 amd64 이미지 3개 push: `piku-api:02d19c4`, `piku-admin:b35d733`, `piku-store:5584ffb` (+ `:latest`). 패키지는 **비공개**
+- [x] 서버 `docker login ghcr.io`(같은 토큰) → `./deploy.sh` → 3개 running. api 345MiB·admin 41MiB·store 38MiB, 호스트 944Mi/1.9Gi
+- [x] `/api/admin/me` 401, admin `/login` 200, store `/store/setup` 200 (서버 안·sslip.io 밖 모두)
+- [x] 첫 기동 로그: `prod` 프로필, Flyway **V1·V2만**(샘플 없음), `super`·`store` 계정 생성
+- [x] 브라우저: `super` 로그인 → 오리파 이미지 업로드 → S3 `store/2026/11/73aee512….webp` 생성, CloudFront로 200 → 매장 기기 추가 → `/store` 코드 입력 → 기기 등록(device=1)
+- [ ] `.env.api`의 `ADMIN_SUPER_PASSWORD`·`ADMIN_STORE_PASSWORD` 두 줄 삭제(계정이 생겼으니 무시됨)
+- [ ] 쓰고 난 GitHub 토큰은 90일 만료. 만료 전 재발급해 Mac·서버 `docker login` 다시
 
 ### 9단계. 도메인 + HTTPS (20분)
 - [ ] 도메인 구매 — 고객사 명의 권장 (가비아/호스팅케이알, Route 53, Cloudflare 중 택1). 고객사 기존 도메인이 있으면 서브도메인만 추가
