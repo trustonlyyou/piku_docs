@@ -120,10 +120,13 @@
   .card-clip { position: absolute; inset: 0; border-radius: 14px; overflow: hidden; box-shadow: 0 18px 30px rgba(0,0,0,.45); }
   .face { position: absolute; inset: 0; background: var(--paper); color: var(--ink); display: flex; flex-direction: column; }
   .face .art { flex: 1; display: grid; place-items: center; text-align: center; padding: 10px; }
-  .face .art .big { font-size: 68px; font-weight: 900; line-height: 1; letter-spacing: -0.04em; color: var(--rank); }
+  /* 쪼는 동안에는 등급 색을 쓰지 않는다(색만 보고 결과를 알면 안 된다). 색은 공개되는 순간에 입힌다 */
+  .face .art .big { font-size: 68px; font-weight: 900; line-height: 1; letter-spacing: -0.04em; color: var(--ink); transition: color .25s; }
   .face .art .name { margin-top: 8px; font-size: 14px; font-weight: 700; }
-  .face .rank { text-align: center; font-size: 30px; font-weight: 900; padding: 6px 0 10px; color: var(--rank); letter-spacing: .02em; }
-  .face .band { height: 15%; background: var(--rank); }
+  .face .rank { text-align: center; font-size: 30px; font-weight: 900; padding: 6px 0 10px; color: var(--ink); letter-spacing: .02em; transition: color .25s; }
+  .face .band { height: 20%; background-color: transparent; background-image: repeating-linear-gradient(135deg, var(--paper-shade) 0 6px, transparent 6px 12px); transition: background-color .25s; }
+  .ticket.revealed .face .art .big, .ticket.revealed .face .rank { color: var(--rank); }
+  .ticket.revealed .face .band { background-color: var(--rank); background-image: none; }
   .back {
     position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #fff;
     background:
@@ -200,7 +203,7 @@
       </div>
     </div>
     <p class="notes" style="margin-top:12px">
-      <b>규칙</b> · 팩을 누르면 나머지 카드는 지금처럼 자동으로 뒤집히고, <b>이번에 나온 가장 높은 등급의 카드 한 장</b>만 덮인 채 마지막에 크게 나옵니다. 그 카드를 <b>쿠지와 똑같이</b> 손으로 깝니다. 잡은 쪽부터 <b>등급 색 띠 → 등급 글자 → 상품</b> 순으로 보입니다. 1회 뽑기면 그 한 장을 깝니다. 다시 해 보면 최고 등급이 바뀝니다.
+      <b>규칙</b> · 팩을 누르면 나머지 카드는 지금처럼 자동으로 뒤집히고, <b>이번에 나온 가장 높은 등급의 카드 한 장</b>만 덮인 채 마지막에 크게 나옵니다. 그 카드를 <b>쿠지와 똑같이</b> 손으로 깝니다. 잡은 쪽부터 <b>빈 여백 → 등급 글자 → 상품</b> 순으로 보이고, <b>등급 색은 공개되는 순간에만</b> 나옵니다. 1회 뽑기면 그 한 장을 깝니다. 다시 해 보면 최고 등급이 바뀝니다.
     </p>
   </section>
 
@@ -442,7 +445,7 @@
     $("k-no").innerHTML = t.last ? "LAST<small>ONE</small>" : `${t.no}<small>번</small>`;
     kSq.clear(); kChips();
     $("k-lead").textContent = t.last ? "라스트원! 이것도 직접 까 보세요" : `${t.no}번 · ${how()}`;
-    $("k-sub").textContent = "조금 까면 색만, 더 까면 등급이 보입니다. 놓으면 다시 덮여요";
+    $("k-sub").textContent = "조금 까면 여백만, 더 까면 등급 글자의 끝이 보이기 시작해요. 놓으면 다시 덮여요";
     $("k-all").hidden = list.length - idx < 2;
   }
   function kChips() {
