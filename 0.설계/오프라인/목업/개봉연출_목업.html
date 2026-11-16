@@ -140,6 +140,9 @@
   .back .logo { font-weight: 900; font-size: 34px; letter-spacing: .08em; }
   .back .logo small { display: block; font-size: 12px; letter-spacing: .2em; font-weight: 700; margin-top: 6px; opacity: .92; }
   .back .grip { position: absolute; left: 0; right: 0; bottom: 8px; font-size: 11px; letter-spacing: .08em; opacity: .85; }
+  /* 위에서 잡고 내리는 방향: 앞면을 뒤집어 색 띠가 위에서 먼저 보이게 */
+  .ticket.from-top .face { flex-direction: column-reverse; }
+  .ticket.from-top .back .grip { bottom: auto; top: 8px; }
   .flap-wrap { position: absolute; inset: -100%; pointer-events: none; filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
   .flap { position: absolute; inset: 0; background: linear-gradient(180deg, var(--paper), var(--paper-shade)); will-change: clip-path; }
   .ticket.revealed .back, .ticket.revealed .flap-wrap { transition: opacity .25s; opacity: 0; }
@@ -181,7 +184,7 @@
         <button class="pack" id="o-pack" aria-label="팩 열기"><span class="pack-body"><span class="brand">PIKU<small>ORIPA</small></span></span><span class="strip"></span></button>
       </div>
       <div class="ticket-area" id="o-area" hidden>
-        <div class="ticket" id="o-ticket" role="img" aria-label="이번 최고 등급 카드. 아래를 잡고 위로 끌어 깝니다">
+        <div class="ticket" id="o-ticket" role="img" aria-label="이번 최고 등급 카드. 가장자리를 잡고 끌어 깝니다">
           <div class="card-clip">
             <div class="face"><div class="art"><div><div class="big" id="o-big"></div><div class="name" id="o-name"></div></div></div><div class="rank" id="o-rank"></div><div class="band"></div></div>
             <div class="back oripa" id="o-back"><div class="logo">PIKU<small>최고 등급 카드</small></div><div class="grip">▲ 여기를 잡고 올리기 ▲</div></div>
@@ -197,7 +200,7 @@
       </div>
     </div>
     <p class="notes" style="margin-top:12px">
-      <b>규칙</b> · 팩을 누르면 나머지 카드는 지금처럼 자동으로 뒤집히고, <b>이번에 나온 가장 높은 등급의 카드 한 장</b>만 덮인 채 마지막에 크게 나옵니다. 그 카드의 아래쪽을 잡고 위로 올려 직접 깝니다. 아래부터 <b>등급 색 띠 → 등급 글자 → 상품</b> 순으로 보입니다. 1회 뽑기면 그 한 장을 깝니다. 다시 해 보면 최고 등급이 바뀝니다.
+      <b>규칙</b> · 팩을 누르면 나머지 카드는 지금처럼 자동으로 뒤집히고, <b>이번에 나온 가장 높은 등급의 카드 한 장</b>만 덮인 채 마지막에 크게 나옵니다. 그 카드를 <b>쿠지와 똑같이</b> 손으로 깝니다. 잡은 쪽부터 <b>등급 색 띠 → 등급 글자 → 상품</b> 순으로 보입니다. 1회 뽑기면 그 한 장을 깝니다. 다시 해 보면 최고 등급이 바뀝니다.
     </p>
   </section>
 
@@ -207,7 +210,7 @@
       <p class="lead" id="k-lead"></p>
       <p class="sub" id="k-sub"></p>
       <div class="ticket-area" id="k-area">
-        <div class="ticket" id="k-ticket" role="img" aria-label="쿠지 번호표. 아래를 잡고 위로 끌어 깝니다">
+        <div class="ticket" id="k-ticket" role="img" aria-label="쿠지 번호표. 가장자리를 잡고 끌어 깝니다">
           <div class="card-clip">
             <div class="face"><div class="art"><div><div class="big" id="k-big"></div><div class="name" id="k-name"></div></div></div><div class="rank" id="k-rank"></div><div class="band"></div></div>
             <div class="back" id="k-back"><div class="no" id="k-no"></div><div class="grip">▲ 여기를 잡고 올리기 ▲</div></div>
@@ -224,18 +227,26 @@
       </div>
     </div>
     <p class="notes" style="margin-top:12px">
-      <b>규칙</b> · 번호표 3장과 라스트원을 번호 순서대로 한 장씩 깝니다. 공개되는 지점 전에 놓으면 다시 덮이고(여러 번 엿볼 수 있음), 넘기거나 휙 올리면 공개됩니다.
+      <b>규칙</b> · 번호표 3장과 라스트원을 번호 순서대로 한 장씩 깝니다. 공개되는 지점 전에 놓으면 다시 덮이고(여러 번 엿볼 수 있음), 넘기거나 휙 넘기면 공개됩니다.
     </p>
   </section>
 
   <div class="row" style="justify-content:flex-start">
-    <span class="label">공개되는 지점 (두 탭 공통)</span>
-    <div class="seg" role="group" aria-label="공개되는 지점">
-      <button id="thr-50" aria-pressed="false" data-thr="0.5">50%</button>
-      <button id="thr-60" aria-pressed="true" data-thr="0.6">60%</button>
-      <button id="thr-75" aria-pressed="false" data-thr="0.75">75%</button>
+    <span class="label">공개되는 지점</span>
+    <div class="seg" id="seg-thr" role="group" aria-label="공개되는 지점">
+      <button aria-pressed="true" data-thr="0.4">40%</button>
+      <button aria-pressed="false" data-thr="0.5">50%</button>
+      <button aria-pressed="false" data-thr="0.6">60%</button>
     </div>
   </div>
+  <div class="row" style="justify-content:flex-start">
+    <span class="label">잡는 방향</span>
+    <div class="seg" id="seg-edge" role="group" aria-label="잡는 방향">
+      <button aria-pressed="true" data-edge="bottom">아래를 잡고 위로</button>
+      <button aria-pressed="false" data-edge="top">위를 잡고 아래로</button>
+    </div>
+  </div>
+  <p class="sub" style="text-align:left">두 조절은 오리파·쿠지 두 탭에 함께 적용됩니다.</p>
 </div>
 
 <script>
@@ -244,16 +255,17 @@
   const buzz = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  let thr = 0.6;
+  let thr = 0.4, edge = "bottom";
+  const how = () => edge === "top" ? "위쪽을 잡고 아래로 천천히 내려 보세요" : "아래쪽을 잡고 위로 천천히 올려 보세요";
 
   /* ── 탭·공개 지점 ── */
   const tabs = [["tab-oripa", "view-oripa"], ["tab-kuji", "view-kuji"]];
   tabs.forEach(([t, v]) => $(t).addEventListener("click", () => {
     tabs.forEach(([t2, v2]) => { $(t2).setAttribute("aria-selected", String(t2 === t)); $(v2).hidden = v2 !== v; });
   }));
-  document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll("#seg-thr button").forEach((b) => b.addEventListener("click", () => {
     thr = Number(b.dataset.thr);
-    document.querySelectorAll(".seg button").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+    document.querySelectorAll("#seg-thr button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
   }));
 
   /* ── 종이 넘김 계산 ── */
@@ -272,7 +284,7 @@
   const polyCss = (p, ox, oy) => p.length < 3 ? "polygon(0 0, 0 0, 0 0)" : `polygon(${p.map(([x, y]) => `${(x + ox).toFixed(1)}px ${(y + oy).toFixed(1)}px`).join(", ")})`;
 
   /**
-   * 손으로 까는 카드. 아래쪽(모서리 포함)을 잡은 점 G를 손가락 P까지 접어 올린다.
+   * 손으로 까는 카드. 잡는 쪽 가장자리(모서리 포함)의 점 G를 손가락 P까지 접는다. 잡는 쪽은 edge(아래 또는 위).
    * 접는 선은 G·P의 수직 이등분선. 깐 넓이가 공개 지점을 넘거나 휙 올리면 onReveal.
    */
   function squeezer({ card, back, flap, meter, sub, locked, onReveal }) {
@@ -306,18 +318,19 @@
     card.addEventListener("pointerdown", (e) => {
       if (locked()) return;
       const r = card.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-      if (y < r.height * 0.5) { sub.textContent = "아래쪽을 잡아 주세요"; return; }
+      const top = edge === "top";
+      if (top ? y > r.height * 0.5 : y < r.height * 0.5) { sub.textContent = top ? "위쪽을 잡아 주세요" : "아래쪽을 잡아 주세요"; return; }
       cancelAnimationFrame(anim);
       let gx = clamp(x, 0, r.width);
       if (gx < r.width * 0.2) gx = 0; else if (gx > r.width * 0.8) gx = r.width;   // 모서리 근처면 모서리를 잡는다
-      sq = { W: r.width, H: r.height, G: [gx, r.height], P: null, drag: true, lastY: e.clientY, lastT: e.timeStamp, vy: 0, left: r.left, top: r.top };
+      sq = { fromTop: top, W: r.width, H: r.height, G: [gx, top ? 0 : r.height], P: null, drag: true, lastY: e.clientY, lastT: e.timeStamp, vy: 0, left: r.left, top: r.top };
       try { card.setPointerCapture(e.pointerId); } catch (err) {}
     });
     card.addEventListener("pointermove", (e) => {
       if (!sq || !sq.drag) return;
       const x = e.clientX - sq.left, y = e.clientY - sq.top, dt = Math.max(1, e.timeStamp - sq.lastT);
       sq.vy = (e.clientY - sq.lastY) / dt; sq.lastY = e.clientY; sq.lastT = e.timeStamp;
-      let dx = x - sq.G[0], dy = Math.min(y - sq.G[1], -1);                       // 위로만
+      let dx = x - sq.G[0], dy = sq.fromTop ? Math.max(y - sq.G[1], 1) : Math.min(y - sq.G[1], -1);   // 잡은 쪽에서 안쪽으로만
       const max = sq.H * 1.9, len = Math.hypot(dx, dy);
       if (len > max) { dx *= max / len; dy *= max / len; }
       sq.P = [sq.G[0] + dx, sq.G[1] + dy];
@@ -328,7 +341,7 @@
       sq.drag = false;
       if (!sq.P) { sq = null; return; }
       const frac = draw();
-      if (frac >= thr || (frac > 0.2 && sq.vy < -1.0)) fire(); else fallBack();
+      if (frac >= thr || (frac > 0.2 && (sq.fromTop ? sq.vy > 1.0 : sq.vy < -1.0))) fire(); else fallBack();
     };
     card.addEventListener("pointerup", end);
     card.addEventListener("pointercancel", end);
@@ -384,7 +397,7 @@
     oTicket.classList.remove("enter"); void oTicket.offsetWidth; oTicket.classList.add("enter");
     oSq.clear();
     $("o-lead").textContent = "마지막 한 장 · 이번 최고 등급 카드";
-    $("o-sub").textContent = "아래쪽을 잡고 위로 천천히 올려 보세요. 놓으면 다시 덮여요";
+    $("o-sub").textContent = how() + ". 놓으면 다시 덮여요";
   }
   function oReveal() {
     if (o.open) return;
@@ -428,8 +441,8 @@
     $("k-back").classList.toggle("gold", !!t.last);
     $("k-no").innerHTML = t.last ? "LAST<small>ONE</small>" : `${t.no}<small>번</small>`;
     kSq.clear(); kChips();
-    $("k-lead").textContent = t.last ? "라스트원! 이것도 직접 까 보세요" : `${t.no}번 · 아래쪽을 잡고 위로 천천히 올려 보세요`;
-    $("k-sub").textContent = "조금 올리면 색만, 더 올리면 등급이 보입니다. 놓으면 다시 덮여요";
+    $("k-lead").textContent = t.last ? "라스트원! 이것도 직접 까 보세요" : `${t.no}번 · ${how()}`;
+    $("k-sub").textContent = "조금 까면 색만, 더 까면 등급이 보입니다. 놓으면 다시 덮여요";
     $("k-all").hidden = list.length - idx < 2;
   }
   function kChips() {
@@ -466,6 +479,22 @@
   }
   $("k-all").addEventListener("click", kFinish);
   $("k-reset").addEventListener("click", kReset);
+
+  /* ── 잡는 방향 ── */
+  function applyEdge() {
+    const top = edge === "top";
+    [oTicket, kTicket].forEach((t) => t.classList.toggle("from-top", top));
+    document.querySelectorAll(".grip").forEach((g) => (g.textContent = top ? "▼ 여기를 잡고 내리기 ▼" : "▲ 여기를 잡고 올리기 ▲"));
+    oSq.clear(); kSq.clear();
+    if (o.phase === "squeeze" && !o.open) $("o-sub").textContent = how() + ". 놓으면 다시 덮여요";
+    const t = list[idx];
+    if (t && !t.open && !t.last) $("k-lead").textContent = `${t.no}번 · ${how()}`;
+  }
+  document.querySelectorAll("#seg-edge button").forEach((b) => b.addEventListener("click", () => {
+    edge = b.dataset.edge;
+    document.querySelectorAll("#seg-edge button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    applyEdge();
+  }));
 
   oReset();
   kReset();
