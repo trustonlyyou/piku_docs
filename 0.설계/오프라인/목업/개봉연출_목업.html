@@ -190,7 +190,7 @@
         <div class="ticket" id="o-ticket" role="img" aria-label="이번 최고 등급 카드. 가장자리를 잡고 끌어 깝니다">
           <div class="card-clip">
             <div class="face"><div class="art"><div><div class="big" id="o-big"></div><div class="name" id="o-name"></div></div></div><div class="rank" id="o-rank"></div><div class="band"></div></div>
-            <div class="back oripa" id="o-back"><div class="logo">PIKU<small>최고 등급 카드</small></div><div class="grip">▲ 여기를 잡고 올리기 ▲</div></div>
+            <div class="back oripa" id="o-back"><div class="logo">PIKU<small>최고 등급 카드</small></div><div class="grip">▼ 여기를 잡고 내리기 ▼</div></div>
           </div>
           <div class="flap-wrap"><div class="flap" id="o-flap"></div></div>
         </div>
@@ -216,7 +216,7 @@
         <div class="ticket" id="k-ticket" role="img" aria-label="쿠지 번호표. 가장자리를 잡고 끌어 깝니다">
           <div class="card-clip">
             <div class="face"><div class="art"><div><div class="big" id="k-big"></div><div class="name" id="k-name"></div></div></div><div class="rank" id="k-rank"></div><div class="band"></div></div>
-            <div class="back" id="k-back"><div class="no" id="k-no"></div><div class="grip">▲ 여기를 잡고 올리기 ▲</div></div>
+            <div class="back" id="k-back"><div class="no" id="k-no"></div><div class="grip">▼ 여기를 잡고 내리기 ▼</div></div>
           </div>
           <div class="flap-wrap"><div class="flap" id="k-flap"></div></div>
         </div>
@@ -245,11 +245,11 @@
   <div class="row" style="justify-content:flex-start">
     <span class="label">잡는 방향</span>
     <div class="seg" id="seg-edge" role="group" aria-label="잡는 방향">
-      <button aria-pressed="true" data-edge="bottom">아래를 잡고 위로</button>
-      <button aria-pressed="false" data-edge="top">위를 잡고 아래로</button>
+      <button aria-pressed="true" data-edge="top">위를 잡고 아래로</button>
+      <button aria-pressed="false" data-edge="bottom">아래를 잡고 위로</button>
     </div>
   </div>
-  <p class="sub" style="text-align:left">두 조절은 오리파·쿠지 두 탭에 함께 적용됩니다.</p>
+  <p class="sub" style="text-align:left">확정안은 <b>위를 잡고 아래로 · 40% · 쪼는 동안 등급 색 없음</b>입니다. 두 조절은 비교용이고 두 탭에 함께 적용됩니다.</p>
 </div>
 
 <script>
@@ -258,7 +258,7 @@
   const buzz = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  let thr = 0.4, edge = "bottom";
+  let thr = 0.4, edge = "top";   // 확정: 위를 잡고 아래로, 40%
   const how = () => edge === "top" ? "위쪽을 잡고 아래로 천천히 내려 보세요" : "아래쪽을 잡고 위로 천천히 올려 보세요";
 
   /* ── 탭·공개 지점 ── */
@@ -501,5 +501,6 @@
 
   oReset();
   kReset();
+  applyEdge();
 })();
 </script>
