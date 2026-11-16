@@ -1,0 +1,474 @@
+<title>PIKU 개봉 연출 목업</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  /* 배치: 매장 태블릿 화면을 흉내 낸 한 화면. 위에 탭 두 개, 가운데 무대, 아래 조절 칸. 어두운 한 가지 모습으로 고정 */
+  :root {
+    color-scheme: dark;
+    --bg: #0d1020;
+    --surface: #171b33;
+    --surface-2: #20254a;
+    --line: #2e3566;
+    --fg: #f1f2fb;
+    --muted: #9aa0c9;
+    --primary: #8b5cf6;
+    --primary-ink: #ffffff;
+    --accent: #ff6b8a;
+    --gold: #f5b301;
+    --paper: #eef0f8;
+    --paper-shade: #c9cde3;
+    --ink: #14172b;
+    --font: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+    --num: "SF Mono", ui-monospace, "Roboto Mono", monospace;
+  }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font);
+    font-size: 15px;
+    line-height: 1.5;
+    overscroll-behavior: contain;
+  }
+  .wrap {
+    max-width: 760px;
+    margin: 0 auto;
+    padding-block: 18px 32px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  header h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.01em; text-wrap: balance; }
+  header h1 b { color: var(--primary); }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tab {
+    min-height: 52px; border-radius: 14px; border: 1px solid var(--line);
+    background: transparent; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer;
+  }
+  .tab[aria-selected="true"] { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+  .tab:focus-visible, .btn:focus-visible, .seg button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  .stage {
+    position: relative;
+    background: radial-gradient(120% 90% at 50% 0%, var(--surface-2), var(--surface) 60%);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    min-height: 470px;
+    padding: 22px 12px 18px;
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+    overflow: hidden;
+    touch-action: none;           /* 끄는 동안 페이지가 밀리지 않게 */
+    user-select: none; -webkit-user-select: none;
+  }
+  .lead { margin: 0; font-size: 16px; font-weight: 700; text-align: center; min-height: 24px; }
+  .sub { margin: 0; font-size: 13px; color: var(--muted); text-align: center; min-height: 20px; }
+
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+  .btn {
+    min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--surface-2); color: var(--fg); font: inherit; font-weight: 700; cursor: pointer;
+  }
+  .btn.primary { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+  .notes { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+  .notes b { color: var(--fg); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .seg button { min-height: 40px; padding: 0 14px; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--surface-2); color: var(--fg); }
+  .label { font-size: 13px; color: var(--muted); }
+
+  /* ── 오리파 팩 ── */
+  .pack-area { position: relative; width: clamp(190px, 52vw, 250px); aspect-ratio: 63 / 88; max-width: 100%; margin-top: 8px; }
+  .pack { position: absolute; inset: 0; cursor: grab; }
+  .pack-body {
+    position: absolute; inset: 22% 0 0 0; border-radius: 0 0 14px 14px;
+    background:
+      linear-gradient(115deg, rgba(255,255,255,.22) 0 12%, transparent 30% 70%, rgba(255,255,255,.14) 88% 100%),
+      linear-gradient(160deg, #7c4dff, #b14dff 45%, #ff5d8f);
+    box-shadow: 0 18px 30px rgba(0,0,0,.45);
+    display: grid; place-items: center; text-align: center;
+  }
+  .pack-body .brand { font-weight: 900; font-size: 30px; letter-spacing: .08em; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.25); }
+  .pack-body .brand small { display: block; font-size: 11px; letter-spacing: .32em; font-weight: 700; opacity: .9; }
+  .mouth { position: absolute; inset: 14% 4% 70% 4%; background: #0a0c18; border-radius: 4px; overflow: hidden; }
+  .peek { position: absolute; bottom: -62%; left: 12%; width: 76%; height: 150%; border-radius: 8px 8px 0 0; background: linear-gradient(#ffffff, #dfe3f5); transform: translateY(60%); }
+  .peek + .peek { left: 18%; width: 64%; background: linear-gradient(#f6f1ff, #d8cdfb); }
+  .strip { position: absolute; inset: 0 0 78% 0; }
+  .strip > i {
+    position: absolute; inset: 0; border-radius: 12px 12px 0 0;
+    background:
+      repeating-linear-gradient(90deg, rgba(255,255,255,.28) 0 2px, transparent 2px 7px),
+      linear-gradient(160deg, #6a3df0, #a13df0 55%, #f04d86);
+    will-change: transform, clip-path;
+  }
+  .tearline { position: absolute; left: 0; right: 0; top: 22%; height: 0; border-top: 2px dashed rgba(255,255,255,.85); pointer-events: none; }
+  .tearline::before { content: "✂"; position: absolute; left: -4px; top: -14px; font-size: 16px; color: #fff; }
+  .finger {
+    position: absolute; top: calc(22% - 16px); left: 6%; width: 32px; height: 32px; border-radius: 50%;
+    background: rgba(255,255,255,.9); box-shadow: 0 0 0 8px rgba(255,255,255,.18); pointer-events: none;
+    animation: swipe 1.8s ease-in-out infinite;
+  }
+  @keyframes swipe { 0% { left: 6%; opacity: 0; } 15% { opacity: 1; } 80% { left: calc(94% - 32px); opacity: 1; } 100% { left: calc(94% - 32px); opacity: 0; } }
+  .pack.touched .finger { display: none; }
+  .pack.opened .strip > i { transition: transform .5s cubic-bezier(.2,.7,.2,1), opacity .5s; opacity: 0; }
+  .pack.opened .tearline { display: none; }
+  .pack.shake { animation: shake .35s; }
+  @keyframes shake { 20% { transform: translateX(-6px); } 50% { transform: translateX(6px); } 80% { transform: translateX(-3px); } }
+  .cards { position: absolute; left: 0; right: 0; top: 6%; height: 60%; pointer-events: none; }
+  .cards span {
+    position: absolute; left: 50%; bottom: 0; width: 46%; aspect-ratio: 63 / 88; margin-left: -23%;
+    border-radius: 8px; background: linear-gradient(160deg, #ffffff, #dfe3f5); border: 2px solid #fff;
+    box-shadow: 0 8px 18px rgba(0,0,0,.4); opacity: 0; transform: translateY(60%);
+    transition: transform .6s cubic-bezier(.2,.8,.2,1), opacity .3s;
+  }
+  .pack.opened .cards span { opacity: 1; }
+  .pack.opened .cards span:nth-child(1) { transform: translate(-58%, -62%) rotate(-12deg); transition-delay: .15s; }
+  .pack.opened .cards span:nth-child(2) { transform: translate(0, -78%); transition-delay: .25s; }
+  .pack.opened .cards span:nth-child(3) { transform: translate(58%, -62%) rotate(12deg); transition-delay: .35s; }
+
+  /* ── 쿠지 번호표 ── */
+  .ticket-area { position: relative; width: clamp(190px, 52vw, 250px); aspect-ratio: 63 / 88; max-width: 100%; margin-top: 4px; }
+  .ticket { position: absolute; inset: 0; cursor: grab; }
+  .ticket.enter { animation: enter .35s cubic-bezier(.2,.8,.2,1); }
+  @keyframes enter { from { transform: translateY(26px) scale(.94); opacity: 0; } }
+  .card-clip { position: absolute; inset: 0; border-radius: 14px; overflow: hidden; box-shadow: 0 18px 30px rgba(0,0,0,.45); }
+  .face { position: absolute; inset: 0; background: var(--paper); color: var(--ink); display: flex; flex-direction: column; }
+  .face .art { flex: 1; display: grid; place-items: center; text-align: center; padding: 10px; }
+  .face .art .big { font-size: 68px; font-weight: 900; line-height: 1; letter-spacing: -0.04em; color: var(--rank); }
+  .face .art .name { margin-top: 8px; font-size: 14px; font-weight: 700; }
+  .face .rank { text-align: center; font-size: 30px; font-weight: 900; padding: 6px 0 10px; color: var(--rank); letter-spacing: .02em; }
+  .face .band { height: 15%; background: var(--rank); }
+  .back {
+    position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #fff;
+    background:
+      radial-gradient(circle at 20% 15%, rgba(255,255,255,.22) 0 12%, transparent 13%),
+      radial-gradient(circle at 80% 85%, rgba(255,255,255,.16) 0 14%, transparent 15%),
+      repeating-linear-gradient(135deg, rgba(255,255,255,.07) 0 10px, transparent 10px 20px),
+      linear-gradient(160deg, #5b3fe0, #8b5cf6 55%, #c05cf6);
+    will-change: clip-path;
+  }
+  .back.gold { background: repeating-linear-gradient(135deg, rgba(255,255,255,.16) 0 10px, transparent 10px 20px), linear-gradient(160deg, #b77900, #f5b301 55%, #ffe08a); color: #3a2600; }
+  .back .no { font-family: var(--num); font-size: 64px; font-weight: 800; line-height: 1; }
+  .back .no small { display: block; font-family: var(--font); font-size: 13px; font-weight: 700; letter-spacing: .3em; margin-top: 8px; opacity: .9; }
+  .back .grip { position: absolute; left: 0; right: 0; bottom: 8px; font-size: 11px; letter-spacing: .08em; opacity: .85; }
+  .flap-wrap { position: absolute; inset: -100%; pointer-events: none; filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
+  .flap { position: absolute; inset: 0; background: linear-gradient(180deg, var(--paper), var(--paper-shade)); will-change: clip-path; }
+  .ticket.revealed .back, .ticket.revealed .flap-wrap { transition: opacity .25s; opacity: 0; }
+  .ticket.revealed.top .card-clip { box-shadow: 0 0 0 3px var(--gold), 0 0 46px rgba(245,179,1,.75); }
+  .meter { font-family: var(--num); font-size: 12px; color: var(--muted); min-height: 18px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  .chip { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .chip.now { border-color: var(--primary); color: var(--fg); }
+  .chip.done { background: var(--surface-2); color: var(--fg); }
+  .chip.done b { color: var(--c); }
+  .summary { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 6px; }
+  .summary div { display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-weight: 700; }
+  .summary div span:last-child { color: var(--c); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .finger, .pack.shake, .ticket.enter { animation: none; }
+    .cards span, .pack.opened .strip > i { transition: none; }
+  }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1><b>PIKU</b> 매장 · 개봉 연출 목업</h1>
+    <p>손가락(또는 마우스)으로 직접 해 보세요. 결과와 그림은 예시이고, 실제 화면에는 등록한 팩·번호표·상품 사진이 들어갑니다.</p>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="연출 고르기">
+    <button class="tab" id="tab-slice" role="tab" aria-selected="true" aria-controls="view-slice">오리파 · 밀어서 뜯기</button>
+    <button class="tab" id="tab-squeeze" role="tab" aria-selected="false" aria-controls="view-squeeze">쿠지 · 쪼기</button>
+  </div>
+
+  <!-- ── 오리파: 슬라이스 개봉 ── -->
+  <section id="view-slice" role="tabpanel" aria-labelledby="tab-slice">
+    <div class="stage" id="slice-stage">
+      <p class="lead" id="slice-lead">선을 따라 밀어서 열어요</p>
+      <p class="sub" id="slice-sub">팩 윗부분을 왼쪽이나 오른쪽 끝에서 반대쪽으로 밀어 주세요</p>
+      <div class="pack-area">
+        <div class="pack" id="pack" role="img" aria-label="오리파 팩. 윗부분을 밀어서 뜯습니다">
+          <div class="cards" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div class="pack-body"><div class="brand">PIKU<small>ORIPA</small></div><div class="mouth" id="mouth"><div class="peek"></div><div class="peek"></div></div></div>
+          <div class="strip" aria-hidden="true"><i id="strip-rest"></i><i id="strip-torn"></i></div>
+          <div class="tearline" aria-hidden="true"></div>
+          <div class="finger" aria-hidden="true"></div>
+        </div>
+      </div>
+      <div class="meter" id="slice-meter" aria-live="off">뜯은 정도 0%</div>
+      <div class="row">
+        <button class="btn" id="slice-skip" hidden>바로 열기</button>
+        <button class="btn primary" id="slice-reset" hidden>다시 해 보기</button>
+      </div>
+    </div>
+    <p class="notes" style="margin-top:12px">
+      <b>규칙</b> · 누르기만 해서는 열리지 않습니다. 밀어서 <b>85%</b>를 넘기거나 빠르게 휙 밀면 열립니다. 중간에 손을 떼면 찢어진 채로 남고 이어서 밀 수 있습니다. 8초 동안 못 열면 <b>바로 열기</b>가 나옵니다. 실제 화면에서는 열린 뒤 등급 영상 → 카드 뒤집기로 이어집니다.
+    </p>
+  </section>
+
+  <!-- ── 쿠지: 쪼기 ── -->
+  <section id="view-squeeze" role="tabpanel" aria-labelledby="tab-squeeze" hidden>
+    <div class="stage" id="sq-stage">
+      <p class="lead" id="sq-lead">번호표 아래쪽을 잡고 위로 천천히 올려 보세요</p>
+      <p class="sub" id="sq-sub">조금 올리면 색만, 더 올리면 등급이 보입니다. 놓으면 다시 덮여요</p>
+      <div class="ticket-area">
+        <div class="ticket" id="ticket" role="img" aria-label="쿠지 번호표. 아래를 잡고 위로 끌어 깝니다">
+          <div class="card-clip">
+            <div class="face" id="face"><div class="art"><div><div class="big" id="f-big">A</div><div class="name" id="f-name"></div></div></div><div class="rank" id="f-rank"></div><div class="band"></div></div>
+            <div class="back" id="back"><div class="no" id="b-no">17<small>번</small></div><div class="grip">▲ 여기를 잡고 올리기 ▲</div></div>
+          </div>
+          <div class="flap-wrap"><div class="flap" id="flap"></div></div>
+        </div>
+      </div>
+      <div class="meter" id="sq-meter">깐 정도 0%</div>
+      <div class="chips" id="chips" aria-label="산 번호표"></div>
+      <div class="summary" id="summary" hidden></div>
+      <div class="row">
+        <button class="btn" id="sq-all">나머지 모두 열기</button>
+        <button class="btn primary" id="sq-reset" hidden>다시 해 보기</button>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px; justify-content:flex-start">
+      <span class="label">공개되는 지점</span>
+      <div class="seg" role="group" aria-label="공개되는 지점">
+        <button id="thr-50" aria-pressed="false" data-thr="0.5">50%</button>
+        <button id="thr-60" aria-pressed="true" data-thr="0.6">60%</button>
+        <button id="thr-75" aria-pressed="false" data-thr="0.75">75%</button>
+      </div>
+    </div>
+    <p class="notes" style="margin-top:12px">
+      <b>규칙</b> · 번호표 3장과 라스트원을 번호 순서대로 한 장씩 깝니다. 공개되는 지점 전에 놓으면 다시 덮이고(여러 번 엿볼 수 있음), 넘기거나 휙 올리면 공개됩니다. 앞면은 아래부터 <b>색 띠 → 등급 글자 → 상품</b> 순으로 보이게 짰습니다. 위의 버튼으로 공개되는 지점을 바꿔 가며 어느 쪽이 좋은지 느껴 보세요.
+    </p>
+  </section>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const buzz = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  /* ── 탭 ── */
+  const tabs = [["tab-slice", "view-slice"], ["tab-squeeze", "view-squeeze"]];
+  tabs.forEach(([t, v]) => $(t).addEventListener("click", () => {
+    tabs.forEach(([t2, v2]) => { $(t2).setAttribute("aria-selected", String(t2 === t)); $(v2).hidden = v2 !== v; });
+    if (v === "view-slice") armSkip();
+  }));
+
+  /* ── 오리파: 밀어서 뜯기 ── */
+  const pack = $("pack"), rest = $("strip-rest"), torn = $("strip-torn"), peeks = document.querySelectorAll(".peek");
+  const OPEN_AT = 0.85;
+  let sl = { p: 0, side: null, drag: false, opened: false, lastX: 0, lastT: 0, vel: 0, moved: false };
+  let skipTimer = null;
+
+  function drawSlice() {
+    const pct = sl.p * 100, L = sl.side !== "R";
+    rest.style.clipPath = L ? `inset(0 0 0 ${pct}%)` : `inset(0 ${pct}% 0 0)`;
+    torn.style.clipPath = L ? `inset(0 ${100 - pct}% 0 0)` : `inset(0 0 0 ${100 - pct}%)`;
+    torn.style.transformOrigin = `${L ? pct : 100 - pct}% 100%`;
+    torn.style.transform = sl.opened ? "" : `rotate(${(L ? 1 : -1) * sl.p * 16}deg)`;
+    peeks.forEach((el, i) => { el.style.transform = `translateY(${60 - sl.p * (46 + i * 8)}%)`; });
+    $("slice-meter").textContent = `뜯은 정도 ${Math.round(pct)}%`;
+  }
+  function armSkip() {
+    clearTimeout(skipTimer);
+    if (sl.opened) return;
+    $("slice-skip").hidden = true;
+    skipTimer = setTimeout(() => { if (!sl.opened) $("slice-skip").hidden = false; }, 8000);
+  }
+  function openPack() {
+    if (sl.opened) return;
+    sl.opened = true; sl.p = 1; drawSlice();
+    const dir = sl.side === "R" ? -1 : 1;
+    pack.classList.add("opened", "touched");
+    rest.style.transform = torn.style.transform = `translate(${dir * 30}%, -160%) rotate(${dir * 24}deg)`;
+    buzz(25);
+    $("slice-lead").textContent = "개봉!";
+    $("slice-sub").textContent = "실제 화면에서는 여기서 등급 영상 → 카드 뒤집기로 이어집니다";
+    $("slice-skip").hidden = true; $("slice-reset").hidden = false;
+    clearTimeout(skipTimer);
+  }
+  function resetPack() {
+    sl = { p: 0, side: null, drag: false, opened: false, lastX: 0, lastT: 0, vel: 0, moved: false };
+    pack.classList.remove("opened", "touched", "shake");
+    rest.style.transform = torn.style.transform = "";
+    $("slice-lead").textContent = "선을 따라 밀어서 열어요";
+    $("slice-sub").textContent = "팩 윗부분을 왼쪽이나 오른쪽 끝에서 반대쪽으로 밀어 주세요";
+    $("slice-reset").hidden = true;
+    drawSlice(); armSkip();
+  }
+  pack.addEventListener("pointerdown", (e) => {
+    if (sl.opened) return;
+    const r = pack.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    pack.classList.add("touched");
+    sl.moved = false;
+    if (y > r.height * 0.5) return;                       // 윗부분에서만 시작
+    if (sl.side === null) sl.side = x < r.width / 2 ? "L" : "R";
+    sl.drag = true; sl.lastX = e.clientX; sl.lastT = e.timeStamp; sl.vel = 0;
+    pack.setPointerCapture(e.pointerId);
+  });
+  pack.addEventListener("pointermove", (e) => {
+    if (!sl.drag || sl.opened) return;
+    const r = pack.getBoundingClientRect(), x = clamp(e.clientX - r.left, 0, r.width);
+    const reach = sl.side === "L" ? x / r.width : 1 - x / r.width;
+    const dt = Math.max(1, e.timeStamp - sl.lastT);
+    sl.vel = Math.abs(e.clientX - sl.lastX) / dt; sl.lastX = e.clientX; sl.lastT = e.timeStamp;
+    if (reach > sl.p + 0.002) { if (sl.p === 0) buzz(10); sl.p = clamp(reach, 0, 1); sl.moved = true; drawSlice(); }
+    if (sl.p >= OPEN_AT) openPack();
+  });
+  const endSlice = () => {
+    if (sl.opened) return;
+    if (sl.drag && sl.p > 0.35 && sl.vel > 1.1) { openPack(); return; }   // 휙 밀기
+    if (!sl.moved) {                                                       // 누르기만 함
+      pack.classList.remove("shake"); void pack.offsetWidth; pack.classList.add("shake");
+      $("slice-sub").textContent = "누르는 것으로는 열리지 않아요. 선을 따라 밀어 주세요";
+    } else if (sl.p > 0) $("slice-sub").textContent = "이어서 끝까지 밀어 주세요";
+    sl.drag = false;
+  };
+  pack.addEventListener("pointerup", endSlice);
+  pack.addEventListener("pointercancel", () => { sl.drag = false; });
+  $("slice-skip").addEventListener("click", openPack);
+  $("slice-reset").addEventListener("click", resetPack);
+
+  /* ── 쿠지: 쪼기 ── */
+  const RANKS = [
+    { rank: "A상", big: "A", name: "한정 피규어", c: "#d98e00", top: true },
+    { rank: "C상", big: "C", name: "아크릴 스탠드", c: "#0f9d6b" },
+    { rank: "F상", big: "F", name: "스티커 세트", c: "#2f7fe0" },
+  ];
+  const LAST = { rank: "라스트원상", big: "★", name: "라스트원 특별 상품", c: "#d98e00", top: true, last: true };
+  const NUMBERS = [7, 17, 42];
+  const ticket = $("ticket"), back = $("back"), flap = $("flap");
+  let thr = 0.6, list = [], idx = 0, sq = null, anim = 0;
+
+  function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  const area = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2; };
+  /* 볼록 다각형을 반평면 (X-M)·d >= 0 (keep=true) 또는 < 0 (keep=false) 로 자른다 */
+  function cut(poly, M, d, keep) {
+    const f = (p) => ((p[0] - M[0]) * d[0] + (p[1] - M[1]) * d[1]) * (keep ? 1 : -1);
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length], fa = f(a), fb = f(b);
+      if (fa >= 0) out.push(a);
+      if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+    }
+    return out;
+  }
+  const polyCss = (p, ox, oy) => p.length < 3 ? "polygon(0 0, 0 0, 0 0)" : `polygon(${p.map(([x, y]) => `${(x + ox).toFixed(1)}px ${(y + oy).toFixed(1)}px`).join(", ")})`;
+
+  function drawSqueeze() {
+    if (!sq || !sq.P) { back.style.clipPath = ""; flap.style.clipPath = "polygon(0 0, 0 0, 0 0)"; $("sq-meter").textContent = "깐 정도 0%"; return 0; }
+    const { W, H, G, P } = sq, d = [P[0] - G[0], P[1] - G[1]], len = Math.hypot(d[0], d[1]);
+    if (len < 2) { back.style.clipPath = ""; flap.style.clipPath = "polygon(0 0, 0 0, 0 0)"; return 0; }
+    const M = [(G[0] + P[0]) / 2, (G[1] + P[1]) / 2], rect = [[0, 0], [W, 0], [W, H], [0, H]];
+    const kept = cut(rect, M, d, true), peeled = cut(rect, M, d, false);
+    const n = [d[0] / len, d[1] / len];
+    const mirrored = peeled.map(([x, y]) => { const k = (x - M[0]) * n[0] + (y - M[1]) * n[1]; return [x - 2 * k * n[0], y - 2 * k * n[1]]; });
+    back.style.clipPath = polyCss(kept, 0, 0);
+    flap.style.clipPath = polyCss(mirrored, W, H);       // 접힌 종이의 뒷면. flap 상자는 카드보다 사방으로 한 장씩 크다
+    const frac = peeled.length < 3 ? 0 : area(peeled) / (W * H);
+    $("sq-meter").textContent = `깐 정도 ${Math.round(frac * 100)}%`;
+    return frac;
+  }
+  function loadTicket() {
+    const t = list[idx];
+    ticket.classList.remove("revealed", "top", "enter"); void ticket.offsetWidth; ticket.classList.add("enter");
+    ticket.style.setProperty("--rank", t.c);
+    $("f-big").textContent = t.big; $("f-name").textContent = t.name; $("f-rank").textContent = t.rank;
+    back.classList.toggle("gold", !!t.last);
+    $("b-no").innerHTML = t.last ? 'LAST<small>ONE</small>' : `${t.no}<small>번</small>`;
+    sq = null; drawSqueeze(); drawChips();
+    $("sq-lead").textContent = t.last ? "라스트원! 이것도 직접 까 보세요" : `${t.no}번 · 아래쪽을 잡고 위로 천천히 올려 보세요`;
+    $("sq-sub").textContent = "조금 올리면 색만, 더 올리면 등급이 보입니다. 놓으면 다시 덮여요";
+    $("sq-all").hidden = list.length - idx < 2;
+  }
+  function drawChips() {
+    $("chips").innerHTML = list.map((t, i) => {
+      const label = t.last ? "라스트원" : `${t.no}번`;
+      if (i < idx || t.open) return `<span class="chip done" style="--c:${t.c}">${label} <b>${t.rank}</b></span>`;
+      return `<span class="chip${i === idx ? " now" : ""}">${label}</span>`;
+    }).join("");
+  }
+  function reveal() {
+    const t = list[idx]; if (t.open) return;
+    t.open = true; cancelAnimationFrame(anim);
+    ticket.classList.add("revealed"); if (t.top) ticket.classList.add("top");
+    buzz(t.top ? [20, 40, 30] : 15);
+    $("sq-lead").textContent = `${t.last ? "라스트원" : t.no + "번"} · ${t.rank}!`;
+    $("sq-sub").textContent = t.name;
+    $("sq-meter").textContent = "공개";
+    drawChips();
+    setTimeout(() => { if (list[idx] === t) next(); }, 1300);
+  }
+  function next() { idx++; if (idx < list.length) loadTicket(); else finish(); }
+  function finish() {
+    idx = list.length; list.forEach((t) => (t.open = true)); drawChips();
+    document.querySelector(".ticket-area").hidden = true; $("sq-meter").hidden = true; $("sq-all").hidden = true;
+    $("sq-lead").textContent = "전체 결과"; $("sq-sub").textContent = "실제 화면에서는 가치 합계와 상품 사진이 함께 나옵니다";
+    $("summary").innerHTML = list.map((t) => `<div style="--c:${t.c}"><span>${t.last ? "라스트원" : t.no + "번"} · ${t.name}</span><span>${t.rank}</span></div>`).join("");
+    $("summary").hidden = false; $("sq-reset").hidden = false;
+  }
+  function resetSqueeze() {
+    const ranks = shuffle(RANKS);
+    list = NUMBERS.map((no, i) => ({ no, ...ranks[i] })).concat([{ ...LAST }]);
+    idx = 0;
+    document.querySelector(".ticket-area").hidden = false; $("sq-meter").hidden = false;
+    $("summary").hidden = true; $("sq-reset").hidden = true;
+    loadTicket();
+  }
+  function fallBack() {            // 놓으면 천천히 다시 덮인다
+    const from = sq.P.slice(), G = sq.G, t0 = performance.now();
+    const step = (now) => {
+      const k = clamp((now - t0) / 380, 0, 1), e = 1 - Math.pow(1 - k, 3);
+      sq.P = [from[0] + (G[0] - from[0]) * e, from[1] + (G[1] - from[1]) * e];
+      drawSqueeze();
+      if (k < 1) anim = requestAnimationFrame(step); else { sq = null; drawSqueeze(); }
+    };
+    anim = requestAnimationFrame(step);
+  }
+  ticket.addEventListener("pointerdown", (e) => {
+    const t = list[idx]; if (!t || t.open) return;
+    const r = ticket.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    if (y < r.height * 0.5) { $("sq-sub").textContent = "아래쪽을 잡아 주세요"; return; }
+    cancelAnimationFrame(anim);
+    let gx = clamp(x, 0, r.width);
+    if (gx < r.width * 0.2) gx = 0; else if (gx > r.width * 0.8) gx = r.width;     // 모서리 근처면 모서리를 잡는다
+    sq = { W: r.width, H: r.height, G: [gx, r.height], P: null, drag: true, lastY: e.clientY, lastT: e.timeStamp, vy: 0, left: r.left, top: r.top };
+    ticket.setPointerCapture(e.pointerId);
+  });
+  ticket.addEventListener("pointermove", (e) => {
+    if (!sq || !sq.drag) return;
+    const x = e.clientX - sq.left, y = e.clientY - sq.top;
+    const dt = Math.max(1, e.timeStamp - sq.lastT);
+    sq.vy = (e.clientY - sq.lastY) / dt; sq.lastY = e.clientY; sq.lastT = e.timeStamp;
+    let dx = x - sq.G[0], dy = Math.min(y - sq.G[1], -1);                         // 위로만
+    const max = sq.H * 1.9, len = Math.hypot(dx, dy);
+    if (len > max) { dx *= max / len; dy *= max / len; }
+    sq.P = [sq.G[0] + dx, sq.G[1] + dy];
+    const frac = drawSqueeze();
+    if (frac >= Math.min(0.97, thr + 0.3)) { sq.drag = false; reveal(); }          // 끝까지 올리면 바로 공개
+  });
+  const endSqueeze = () => {
+    if (!sq || !sq.drag) return;
+    sq.drag = false;
+    if (!sq.P) { sq = null; return; }
+    const frac = drawSqueeze();
+    if (frac >= thr || (frac > 0.2 && sq.vy < -1.0)) reveal(); else fallBack();
+  };
+  ticket.addEventListener("pointerup", endSqueeze);
+  ticket.addEventListener("pointercancel", endSqueeze);
+  $("sq-all").addEventListener("click", finish);
+  $("sq-reset").addEventListener("click", resetSqueeze);
+  document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
+    thr = Number(b.dataset.thr);
+    document.querySelectorAll(".seg button").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+  }));
+
+  resetPack();
+  resetSqueeze();
+})();
+</script>
