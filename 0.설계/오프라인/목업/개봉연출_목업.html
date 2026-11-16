@@ -203,7 +203,7 @@
       </div>
     </div>
     <p class="notes" style="margin-top:12px">
-      <b>규칙</b> · 팩을 누르면 나머지 카드는 지금처럼 자동으로 뒤집히고, <b>이번에 나온 가장 높은 등급의 카드 한 장</b>만 덮인 채 마지막에 크게 나옵니다. 그 카드를 <b>쿠지와 똑같이</b> 손으로 깝니다. 잡은 쪽부터 <b>빈 여백 → 등급 글자 → 상품</b> 순으로 보이고, <b>등급 색은 공개되는 순간에만</b> 나옵니다. 1회 뽑기면 그 한 장을 깝니다. 다시 해 보면 최고 등급이 바뀝니다.
+      <b>규칙</b> · 팩을 누르면 <b>이번에 나온 가장 높은 등급의 카드 한 장</b>이 먼저 덮인 채 크게 나옵니다. 그 카드를 <b>쿠지와 똑같이</b> 손으로 깝니다. 잡은 쪽부터 <b>빈 여백 → 등급 글자 → 상품</b> 순으로 보이고, <b>등급 색은 공개되는 순간에만</b> 나옵니다. 공개한 뒤에 나머지 카드가 지금처럼 자동으로 뒤집힙니다. 1회 뽑기면 그 한 장만 깝니다. 다시 해 보면 최고 등급이 바뀝니다.
     </p>
   </section>
 
@@ -381,16 +381,10 @@
     if (o.phase !== "pack") return;
     o.phase = "auto"; buzz(15);
     $("o-pack").classList.add("opened");
-    $("o-lead").textContent = "카드를 여는 중…"; $("o-sub").textContent = "나머지 카드는 자동으로 뒤집힙니다";
-    later(() => {
-      $("o-pack-area").hidden = true;
-      $("o-minis").hidden = false;
-      $("o-minis").innerHTML = o.others.map((t) => `<span class="mini" style="--c:${t.c}"><i><b class="mb"></b><b class="mf">${t.rank}</b></i></span>`).join("") + `<span class="mini best"><i><b class="mb">?</b><b class="mf"></b></i></span>`;
-      const minis = $("o-minis").querySelectorAll(".mini:not(.best)");
-      minis.forEach((m, i) => later(() => m.classList.add("on"), 250 + i * 320));
-      later(oStartSqueeze, 250 + minis.length * 320 + 450);
-    }, 520);
+    $("o-lead").textContent = "카드를 여는 중…"; $("o-sub").textContent = "먼저 최고 등급 카드 한 장이 덮인 채 나옵니다";
+    later(() => { $("o-pack-area").hidden = true; oStartSqueeze(); }, 520);
   }
+  /* 팩을 열면 최고 등급 카드부터 쪼갠다. 나머지 카드는 그 뒤에 자동으로 열린다 */
   function oStartSqueeze() {
     o.phase = "squeeze";
     const t = o.best;
@@ -399,26 +393,37 @@
     $("o-area").hidden = false; $("o-meter").hidden = false; $("o-skip").hidden = false;
     oTicket.classList.remove("enter"); void oTicket.offsetWidth; oTicket.classList.add("enter");
     oSq.clear();
-    $("o-lead").textContent = "마지막 한 장 · 이번 최고 등급 카드";
+    $("o-lead").textContent = "먼저 한 장 · 이번 최고 등급 카드";
     $("o-sub").textContent = how() + ". 놓으면 다시 덮여요";
   }
   function oReveal() {
     if (o.open) return;
-    o.open = true; o.phase = "done";
+    o.open = true; o.phase = "rest";
     const t = o.best;
     oTicket.classList.add("revealed"); if (t.top) oTicket.classList.add("top");
     buzz(t.top ? [20, 40, 30] : 15);
-    const best = $("o-minis").querySelector(".mini.best");
-    if (best) { best.style.setProperty("--c", t.c); best.querySelector(".mf").textContent = t.rank; best.classList.add("on"); }
     $("o-lead").textContent = `이번 최고 등급 · ${t.rank}!`; $("o-sub").textContent = t.name;
     $("o-skip").hidden = true;
+    later(oRest, 1500);
+  }
+  /* 쪼기 뒤: 나머지 카드가 지금처럼 자동으로 한 장씩 뒤집힌다 → 결과 */
+  function oRest() {
+    const t = o.best;
+    $("o-area").hidden = true; $("o-meter").hidden = true;
+    $("o-lead").textContent = "나머지 카드가 열립니다"; $("o-sub").textContent = `이번 최고 등급 · ${t.rank} ${t.name}`;
+    $("o-minis").hidden = false;
+    $("o-minis").innerHTML = `<span class="mini best on" style="--c:${t.c}"><i><b class="mb"></b><b class="mf">${t.rank}</b></i></span>`
+      + o.others.map((x) => `<span class="mini" style="--c:${x.c}"><i><b class="mb"></b><b class="mf">${x.rank}</b></i></span>`).join("");
+    const minis = $("o-minis").querySelectorAll(".mini:not(.best)");
+    minis.forEach((m, i) => later(() => m.classList.add("on"), 350 + i * 320));
     later(() => {
-      const all = o.others.concat([t]);
-      $("o-summary").innerHTML = all.map((x, i) => `<div style="--c:${x.c}"><span>${i === all.length - 1 ? "최고 등급 · " : ""}${x.name}</span><span>${x.rank}</span></div>`).join("");
-      $("o-area").hidden = true; $("o-meter").hidden = true;
+      o.phase = "done";
+      const all = [t].concat(o.others);
+      $("o-summary").innerHTML = all.map((x, i) => `<div style="--c:${x.c}"><span>${i === 0 ? "최고 등급 · " : ""}${x.name}</span><span>${x.rank}</span></div>`).join("");
       $("o-summary").hidden = false; $("o-reset").hidden = false;
+      $("o-lead").textContent = "전체 결과";
       $("o-sub").textContent = "실제 화면에서는 가치 합계와 상품 사진이 함께 나옵니다";
-    }, 1500);
+    }, 350 + minis.length * 320 + 900);
   }
   $("o-pack").addEventListener("click", oOpenPack);
   $("o-skip").addEventListener("click", () => { if (o.phase === "squeeze") { oSq.clear(); $("o-meter").textContent = "공개"; oReveal(); } });
