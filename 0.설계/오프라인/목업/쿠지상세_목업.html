@@ -1,0 +1,344 @@
+<title>PIKU 쿠지 상세 목업</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  /* 배치: 위에 비교 조절 칸, 그 아래 매장 태블릿 화면 한 장(위 정보 → 등급별 상품 → 아래 고정 띠). 매장 화면과 같은 어두운 한 가지 모습으로 고정 */
+  :root {
+    color-scheme: dark;
+    --bg: #0d1020;
+    --surface: #171b33;
+    --surface-2: #20254a;
+    --line: #2e3566;
+    --fg: #f1f2fb;
+    --muted: #9aa0c9;
+    --primary: #8b5cf6;
+    --primary-ink: #ffffff;
+    --accent: #ff5d7a;
+    --warn: #f5b301;
+    --warn-soft: #3a2f10;
+    --font: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+    --num: "SF Mono", ui-monospace, "Roboto Mono", monospace;
+  }
+  body { background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 15px; line-height: 1.5; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .wrap {
+    max-width: 880px; margin: 0 auto; padding-block: 18px 32px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .intro h1 { margin: 0; font-size: 20px; font-weight: 800; text-wrap: balance; }
+  .intro h1 b { color: var(--primary); }
+  .intro p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+
+  .controls { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+  .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .ctl .label { font-size: 13px; color: var(--muted); min-width: 92px; }
+  .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .seg button { min-height: 42px; padding: 0 14px; border: 0; background: transparent; color: var(--muted); font-weight: 700; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--primary); color: var(--primary-ink); }
+  .hint { margin: 0; font-size: 13px; color: var(--muted); }
+
+  /* ── 매장 화면 ── */
+  .device { border: 1px solid var(--line); border-radius: 20px; background: #0a0d1a; overflow: clip; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .topbar .brand { font-weight: 900; } .topbar .brand b { color: var(--primary); }
+  .topbar .pt { font-family: var(--num); font-weight: 800; }
+  .topbar small { color: var(--muted); font-size: 12px; margin-right: 6px; }
+  .screen { padding: 16px; display: flex; flex-direction: column; gap: 22px; }
+
+  .hero { display: grid; gap: 16px; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
+  .art { aspect-ratio: 4 / 3; border-radius: 18px; display: grid; place-items: center; font-weight: 900; font-size: clamp(20px, 4vw, 30px); text-align: center; padding: 12px;
+    background: repeating-linear-gradient(135deg, rgba(255,255,255,.08) 0 12px, transparent 12px 24px), linear-gradient(140deg, #f0a03c, #d94f3d 60%, #8f2f6b); }
+  .badge { display: inline-block; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: #fff; vertical-align: middle; }
+  .hero h2 { margin: 6px 0 0; font-size: 22px; font-weight: 800; text-wrap: balance; }
+  .price { margin: 6px 0 0; font-size: 24px; font-weight: 900; font-family: var(--num); } .price span { font-size: 14px; color: var(--muted); font-family: var(--font); font-weight: 600; }
+  .remain { margin-top: 10px; }
+  .remain .row { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+  .remain .row b { color: var(--fg); font-family: var(--num); }
+  .track { height: 8px; border-radius: 999px; background: var(--surface-2); margin-top: 4px; overflow: hidden; }
+  .track i { display: block; height: 100%; background: linear-gradient(90deg, var(--primary), #c05cf6); border-radius: 999px; }
+  .notes-list { margin: 10px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 13px; display: grid; gap: 2px; }
+  .device.new .hero h2 { font-size: 28px; } .device.new .price { font-size: 30px; }
+  .device.new .remain .row { font-size: 16px; } .device.new .track { height: 12px; } .device.new .notes-list { font-size: 15px; }
+
+  h3.sec { margin: 0; font-size: 18px; font-weight: 800; }
+  .device.new h3.sec { font-size: 24px; }
+  .sec-note { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+
+  /* 지금: 번호판 */
+  .board { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+  .cell { aspect-ratio: 1; min-height: 44px; border-radius: 10px; border: 1px solid rgba(255,255,255,.1); cursor: pointer; font-family: var(--num); font-weight: 800; font-size: 14px;
+    background: repeating-linear-gradient(135deg, rgba(255,255,255,.07) 0 6px, transparent 6px 12px), linear-gradient(160deg, #a02c3a, #d9534f); }
+  .cell[aria-pressed="true"] { outline: 3px solid var(--primary); outline-offset: 1px; }
+  .cell.taken { background: var(--surface-2); color: var(--muted); cursor: default; }
+
+  /* 등급별 상품 */
+  .prizes { display: grid; gap: 10px; margin-top: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .prize { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); min-width: 0; }
+  .prize .thumb { width: 44px; aspect-ratio: 63 / 88; border-radius: 6px; flex: none; display: grid; place-items: center; font-weight: 900; color: #fff; background: linear-gradient(160deg, var(--c), color-mix(in srgb, var(--c) 55%, #000)); }
+  .prize .txt { min-width: 0; flex: 1; }
+  .prize .rank { font-size: 13px; font-weight: 800; color: var(--c); }
+  .prize .name { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+  .prize .cond { font-size: 12px; color: var(--muted); }
+  .prize .cnt { flex: none; text-align: right; font-family: var(--num); font-size: 15px; } .prize .cnt b { font-size: 16px; } .prize .cnt span { color: var(--muted); }
+  /* 개선안: 크게 */
+  .device.new .prizes { gap: 14px; }
+  .device.new .prize { padding: 16px; gap: 16px; border-radius: 18px; }
+  .device.new .prize .thumb { width: clamp(84px, 16vw, 120px); border-radius: 10px; font-size: 34px; }
+  .device.new .prize .rank { font-size: 22px; }
+  .device.new .prize .name { font-size: 20px; }
+  .device.new .prize .cond { font-size: 15px; }
+  .device.new .prize .cnt { font-size: 18px; } .device.new .prize .cnt b { font-size: 34px; display: block; line-height: 1.1; }
+  .device.new .prize.top, .device.new .prize.span { grid-column: 1 / -1; }
+  .device.new .prize.top .thumb { width: clamp(110px, 22vw, 160px); font-size: 46px; }
+  .device.new .prize.top .name { font-size: 24px; }
+
+  /* 아래 고정 띠 */
+  .bar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--line); background: rgba(13,16,32,.96); }
+  .bar .msg { flex: 1; min-width: 160px; color: var(--muted); }
+  .bar .msg b { color: var(--fg); }
+  .btn { min-height: 52px; padding: 0 18px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface-2); font-weight: 800; cursor: pointer; }
+  .btn.primary { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+  .btn.accent { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.big { min-height: 64px; font-size: 18px; min-width: 92px; } .btn.big small { display: block; font-size: 12px; font-weight: 600; opacity: .85; font-family: var(--num); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { min-height: 36px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--primary); background: transparent; font-family: var(--num); font-weight: 800; cursor: pointer; }
+
+  /* 창 */
+  dialog { border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--fg); padding: 20px; width: min(92vw, 460px); }
+  dialog.wide { width: min(96vw, 780px); max-height: 90vh; }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog h4 { margin: 0; font-size: 20px; font-weight: 800; }
+  dialog p { margin: 8px 0 0; color: var(--muted); }
+  dialog .acts { display: flex; gap: 8px; margin-top: 16px; } dialog .acts .btn { flex: 1; }
+  .sum { margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--surface-2); display: grid; gap: 4px; }
+  .sum div { display: flex; justify-content: space-between; } .sum b { font-family: var(--num); }
+  .display { margin-top: 12px; min-height: 64px; border-radius: 14px; border: 2px solid var(--line); display: grid; place-items: center; font-family: var(--num); font-size: 36px; font-weight: 800; }
+  .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .keys .btn { min-height: 58px; font-size: 22px; font-family: var(--num); }
+  .err { min-height: 22px; margin-top: 8px; color: var(--warn); font-weight: 700; }
+  .scroll { max-height: 52vh; overflow: auto; margin-top: 10px; padding-right: 4px; }
+  .scroll .board { grid-template-columns: repeat(10, minmax(0, 1fr)); margin-top: 0; }
+  @media (max-width: 620px) {
+    .hero { grid-template-columns: 1fr; }
+    .prizes { grid-template-columns: 1fr; }
+    .board, .scroll .board { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <h1><b>PIKU</b> 매장 · 쿠지 상세 목업</h1>
+    <p>997장짜리 쿠지 상세 화면입니다. 숫자·상품은 예시이고, 눌러서 직접 해 볼 수 있습니다.</p>
+  </header>
+
+  <div class="controls">
+    <div class="ctl">
+      <span class="label">화면</span>
+      <div class="seg" role="group" aria-label="화면">
+        <button id="view-now" aria-pressed="false">지금</button>
+        <button id="view-new" aria-pressed="true">개선안 (번호판 없음)</button>
+      </div>
+    </div>
+    <div class="ctl" id="ctl-method">
+      <span class="label">번호 정하는 법</span>
+      <div class="seg" role="group" aria-label="번호 정하는 법">
+        <button id="m-a" aria-pressed="true">① 장수만 고르기</button>
+        <button id="m-b" aria-pressed="false">② 번호 직접 입력</button>
+        <button id="m-c" aria-pressed="false">③ 번호판은 눌러야 열림</button>
+      </div>
+    </div>
+    <p class="hint" id="method-hint"></p>
+  </div>
+
+  <div class="device new" id="device">
+    <div class="topbar">
+      <span class="brand"><b>PIKU</b> 매장</span>
+      <span><small>검수손님 · 매장 포인트</small><span class="pt" id="pt"></span></span>
+    </div>
+    <div class="screen">
+      <section class="hero">
+        <div class="art">원피스 대형 쿠지</div>
+        <div>
+          <span class="badge">쿠지</span>
+          <h2>원피스 대형 쿠지 997</h2>
+          <p class="price">1,000pt <span>/ 1장</span></p>
+          <div class="remain">
+            <div class="row"><span>남은 번호</span><b id="remain-txt"></b></div>
+            <div class="track"><i id="remain-bar"></i></div>
+          </div>
+          <ul class="notes-list">
+            <li>1인 10장까지, 한 번에 최대 5장까지 뽑아요.</li>
+            <li>꽝 없이 모든 번호에 상품이 정해져 있어요.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="sec-board" hidden>
+        <h3 class="sec">번호판</h3>
+        <p class="sec-note">997개 번호가 모두 나옵니다. 화면을 한참 내려야 등급별 상품이 보입니다.</p>
+        <div class="board" id="board" aria-label="번호 1번부터 997번"></div>
+      </section>
+
+      <section>
+        <h3 class="sec">등급별 상품</h3>
+        <div class="prizes" id="prizes"></div>
+      </section>
+    </div>
+    <div class="bar" id="bar"></div>
+  </div>
+</div>
+
+<dialog id="dlg"></dialog>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => n.toLocaleString("ko-KR");
+  const TOTAL = 997, PRICE = 1000, MAX = 5;
+  const PRIZES = [
+    { key: "A", rank: "A상", name: "루피 기어5 피규어", cond: "미개봉", total: 1, c: "#e0a11a", top: true },
+    { key: "B", rank: "B상", name: "조로 SR 카드", cond: "미개봉", total: 3, c: "#5b8def" },
+    { key: "C", rank: "C상", name: "아크릴 스탠드", cond: "랜덤 6종", total: 13, c: "#17a673" },
+    { key: "D", rank: "D상", name: "캔뱃지 세트", cond: "랜덤", total: 80, c: "#c0569b" },
+    { key: "E", rank: "E상", name: "스티커", cond: "랜덤", total: 900, c: "#7c8499" },
+  ];
+  const LAST = { key: "L", rank: "라스트원상", name: "샹크스 프로모 카드", cond: "마지막 번호를 뽑은 분께", total: 1, c: "#e0a11a" };
+  const st = { view: "new", method: "A", points: 50000, taken: new Set(), selected: [], left: Object.fromEntries(PRIZES.map((p) => [p.key, p.total])), typing: "", err: "" };
+  const remaining = () => TOTAL - st.taken.size;
+
+  /* ── 그리기 ── */
+  function renderPrizes() {
+    const card = (p, left) => `<div class="prize${p.top && st.view === "new" ? " top" : ""}${p.key === "L" ? " span" : ""}" style="--c:${p.c}">
+      <div class="thumb">${p.key}</div>
+      <div class="txt"><div class="rank">${p.rank}</div><div class="name">${p.name}</div><div class="cond">${p.cond}</div></div>
+      <div class="cnt">${left == null ? "" : `<b>${fmt(left)}</b><span>/ ${fmt(p.total)}</span>`}</div></div>`;
+    $("prizes").innerHTML = card(LAST, null) + PRIZES.map((p) => card(p, st.left[p.key])).join("");
+  }
+  function cells() {
+    let h = "";
+    for (let n = 1; n <= TOTAL; n++) {
+      h += st.taken.has(n) ? `<button class="cell taken" disabled aria-label="${n}번 뽑힘">${n}</button>`
+        : `<button class="cell" data-n="${n}" aria-pressed="${st.selected.includes(n)}" aria-label="${n}번">${n}</button>`;
+    }
+    return h;
+  }
+  function renderBar() {
+    const sel = st.selected, cost = sel.length * PRICE;
+    const chips = sel.map((n) => `<button class="chip" data-un="${n}" aria-label="${n}번 선택 해제">${n}번 ×</button>`).join("");
+    const pick = `<div class="msg">${sel.length ? `<div class="chips">${chips}</div>` : ""}</div><button class="btn accent" id="go" ${sel.length ? "" : "disabled"}>${sel.length ? `${sel.length}장 뽑기 · ${fmt(cost)}pt` : "번호를 골라 주세요"}</button>`;
+    let h;
+    if (st.view === "now") h = `<div class="msg">${sel.length ? `<div class="chips">${chips}</div>` : "번호를 눌러 고르세요. 한 번에 최대 5장까지."}</div><button class="btn accent" id="go" ${sel.length ? "" : "disabled"}>${sel.length ? `${sel.length}장 뽑기 · ${fmt(cost)}pt` : "0장"}</button>`;
+    else if (st.method === "A") h = `<div class="msg">몇 장 뽑을지 고르세요. <b>번호는 남은 번호 중에서 무작위로</b> 정해져요.</div>` + [1, 3, 5].map((n) => `<button class="btn big ${n === 5 ? "accent" : n === 3 ? "primary" : ""}" data-count="${n}" ${n > remaining() ? "disabled" : ""}>${n}장<small>${fmt(n * PRICE)}pt</small></button>`).join("");
+    else if (st.method === "B") h = `<button class="btn primary" id="open-keys">번호 입력하기</button>` + pick;
+    else h = `<button class="btn primary" id="open-board">번호판 열기</button>` + pick;
+    $("bar").innerHTML = h;
+  }
+  function render() {
+    $("device").classList.toggle("new", st.view === "new");
+    $("sec-board").hidden = st.view !== "now";
+    $("ctl-method").hidden = st.view !== "new";
+    $("pt").textContent = fmt(st.points) + "pt";
+    $("remain-txt").textContent = `${fmt(remaining())} / ${fmt(TOTAL)}`;
+    $("remain-bar").style.width = (remaining() / TOTAL * 100) + "%";
+    $("method-hint").textContent = st.view === "now" ? "지금 화면: 번호판에 997개 번호가 모두 나오고, 등급별 상품은 그 아래에 작게 있습니다."
+      : st.method === "A" ? "① 번호판 없이 장수만 고릅니다. 번호는 자동으로 정해지고, 뽑은 뒤 번호표를 쪼개는 화면에서 내 번호를 봅니다. 가장 단순하고 빠릅니다."
+      : st.method === "B" ? "② 번호판 없이 원하는 번호를 숫자로 입력합니다. 번호를 고르는 재미는 남고, 이미 뽑힌 번호는 입력할 때 알려 줍니다."
+      : "③ 평소에는 번호판이 없고, 버튼을 눌렀을 때만 큰 창으로 열립니다. 고르는 방식은 지금과 같습니다.";
+    if (st.view === "now") $("board").innerHTML = cells();
+    renderPrizes(); renderBar();
+  }
+
+  /* ── 고르기·뽑기 ── */
+  function toggle(n) {
+    const i = st.selected.indexOf(n);
+    if (i >= 0) st.selected.splice(i, 1);
+    else if (st.selected.length >= MAX) return "한 번에 최대 5장까지 고를 수 있어요.";
+    else if (st.taken.has(n)) return `${n}번은 이미 뽑힌 번호예요.`;
+    else { st.selected.push(n); st.selected.sort((a, b) => a - b); }
+    return "";
+  }
+  function randomNumbers(count) {
+    const open = []; for (let n = 1; n <= TOTAL; n++) if (!st.taken.has(n)) open.push(n);
+    const out = []; while (out.length < count && open.length) out.push(open.splice(Math.floor(Math.random() * open.length), 1)[0]);
+    return out.sort((a, b) => a - b);
+  }
+  const dlg = $("dlg");
+  function show(html, wide) { dlg.className = wide ? "wide" : ""; dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); }
+  function confirmBuy(numbers, auto) {
+    const cost = numbers.length * PRICE;
+    show(`<h4>${numbers.length}장 뽑기</h4>
+      <p>${auto ? "번호는 남은 번호 중에서 무작위로 정해져요." : `고른 번호: ${numbers.map((n) => n + "번").join(" · ")}`}</p>
+      <div class="sum"><div><span>사용 포인트</span><b>${fmt(cost)}pt</b></div><div><span>뽑은 뒤 남는 포인트</span><b>${fmt(st.points - cost)}pt</b></div></div>
+      <p>결과는 누르는 즉시 정해지고, 뽑은 뒤에는 취소할 수 없어요.</p>
+      <div class="acts"><button class="btn" data-close>취소</button><button class="btn accent" id="buy">${fmt(cost)}pt로 뽑기</button></div>`);
+    $("buy").onclick = () => buy(auto ? randomNumbers(numbers.length) : numbers);
+  }
+  function buy(numbers) {
+    numbers.forEach((n) => {
+      st.taken.add(n);
+      const pool = PRIZES.filter((p) => st.left[p.key] > 0); let r = Math.random() * pool.reduce((s, p) => s + st.left[p.key], 0);
+      for (const p of pool) { r -= st.left[p.key]; if (r < 0) { st.left[p.key]--; break; } }
+    });
+    st.points -= numbers.length * PRICE; st.selected = []; st.typing = ""; st.err = "";
+    render();
+    show(`<h4>${numbers.length}장을 뽑았어요</h4>
+      <p>내 번호: <b style="color:var(--fg)">${numbers.map((n) => n + "번").join(" · ")}</b></p>
+      <p>실제 화면에서는 여기서 바로 <b style="color:var(--fg)">번호표를 한 장씩 쪼개는 화면</b>으로 넘어갑니다(지금과 같음).</p>
+      <div class="acts"><button class="btn primary" data-close>확인</button></div>`);
+  }
+  function keypad() {
+    const sel = st.selected;
+    show(`<h4>번호 입력</h4><p>1번부터 ${TOTAL}번까지. 한 번에 최대 5장.</p>
+      <div class="display" aria-live="polite">${st.typing ? st.typing + "번" : "<span style='color:var(--muted);font-size:18px;font-family:var(--font)'>번호를 눌러 주세요</span>"}</div>
+      <div class="err" role="alert">${st.err}</div>
+      <div class="keys">${[1,2,3,4,5,6,7,8,9].map((d) => `<button class="btn" data-d="${d}">${d}</button>`).join("")}<button class="btn" data-del>지움</button><button class="btn" data-d="0">0</button><button class="btn primary" data-add>추가</button></div>
+      <div class="chips" style="margin-top:12px">${sel.map((n) => `<button class="chip" data-un="${n}">${n}번 ×</button>`).join("") || "<span style='color:var(--muted)'>아직 고른 번호가 없어요</span>"}</div>
+      <div class="acts"><button class="btn" data-close>닫기</button><button class="btn accent" id="kgo" ${sel.length ? "" : "disabled"}>${sel.length}장 뽑기</button></div>`);
+    $("kgo").onclick = () => confirmBuy(st.selected.slice(), false);
+  }
+  function boardDialog() {
+    const sel = st.selected;
+    show(`<h4>번호판</h4><p>번호를 눌러 고르세요. 한 번에 최대 5장. <span class="err" style="display:inline">${st.err}</span></p>
+      <div class="scroll"><div class="board" id="dboard">${cells()}</div></div>
+      <div class="chips" style="margin-top:10px">${sel.map((n) => `<button class="chip" data-un="${n}">${n}번 ×</button>`).join("")}</div>
+      <div class="acts"><button class="btn" data-close>닫기</button><button class="btn accent" id="bgo" ${sel.length ? "" : "disabled"}>${sel.length}장 뽑기</button></div>`, true);
+    $("bgo").onclick = () => confirmBuy(st.selected.slice(), false);
+  }
+
+  /* ── 누르기 ── */
+  dlg.addEventListener("click", (e) => {
+    const t = e.target.closest("button"); if (!t) return;
+    if (t.hasAttribute("data-close")) { dlg.close(); st.err = ""; st.typing = ""; render(); return; }
+    const inBoard = !!dlg.querySelector("#dboard"), inKeys = !!dlg.querySelector(".keys");
+    if (t.dataset.d != null) { st.err = ""; if (st.typing.length < 3) st.typing = String(Number(st.typing + t.dataset.d) || ""); keypad(); }
+    else if (t.hasAttribute("data-del")) { st.typing = st.typing.slice(0, -1); st.err = ""; keypad(); }
+    else if (t.hasAttribute("data-add")) {
+      const n = Number(st.typing);
+      if (!n || n > TOTAL) st.err = `1번부터 ${TOTAL}번까지 입력할 수 있어요.`;
+      else if (st.selected.includes(n)) st.err = `${n}번은 이미 골랐어요.`;
+      else st.err = toggle(n);
+      if (!st.err) st.typing = "";
+      keypad();
+    }
+    else if (t.dataset.un) { toggle(Number(t.dataset.un)); st.err = ""; inBoard ? boardDialog() : inKeys ? keypad() : null; }
+    else if (t.dataset.n) { const top = dlg.querySelector(".scroll").scrollTop; st.err = toggle(Number(t.dataset.n)); boardDialog(); dlg.querySelector(".scroll").scrollTop = top; }
+  });
+  dlg.addEventListener("close", () => { st.err = ""; st.typing = ""; render(); });
+  $("device").addEventListener("click", (e) => {
+    const t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.n) { toggle(Number(t.dataset.n)); t.setAttribute("aria-pressed", String(st.selected.includes(Number(t.dataset.n)))); renderBar(); }
+    else if (t.dataset.un) { toggle(Number(t.dataset.un)); render(); }
+    else if (t.dataset.count) confirmBuy(Array.from({ length: Number(t.dataset.count) }), true);
+    else if (t.id === "go") confirmBuy(st.selected.slice(), false);
+    else if (t.id === "open-keys") keypad();
+    else if (t.id === "open-board") boardDialog();
+  });
+  const press = (ids, on) => ids.forEach((id) => $(id).setAttribute("aria-pressed", String(id === on)));
+  [["view-now", "now"], ["view-new", "new"]].forEach(([id, v]) => $(id).addEventListener("click", () => { st.view = v; st.selected = []; press(["view-now", "view-new"], id); render(); }));
+  [["m-a", "A"], ["m-b", "B"], ["m-c", "C"]].forEach(([id, m]) => $(id).addEventListener("click", () => { st.method = m; st.selected = []; press(["m-a", "m-b", "m-c"], id); render(); }));
+
+  render();
+})();
+</script>
