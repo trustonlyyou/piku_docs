@@ -1,0 +1,185 @@
+<title>PIKU 쿠지 번호판 목업</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  /* 배치: 위에 보기 방식 고르는 칸, 그 아래 매장 태블릿의 쿠지 번호판 화면 한 장. 매장 화면과 같은 어두운 한 가지 모습으로 고정 */
+  :root {
+    color-scheme: dark;
+    --bg: #0d1020;
+    --surface: #171b33;
+    --surface-2: #20254a;
+    --line: #2e3566;
+    --fg: #f1f2fb;
+    --muted: #9aa0c9;
+    --primary: #8b5cf6;
+    --primary-ink: #ffffff;
+    --accent: #ff5d7a;
+    --font: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+    --num: "SF Mono", ui-monospace, "Roboto Mono", monospace;
+  }
+  body { background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 15px; line-height: 1.5; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .wrap {
+    max-width: 880px; margin: 0 auto; padding-block: 18px 32px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .intro h1 { margin: 0; font-size: 20px; font-weight: 800; text-wrap: balance; }
+  .intro h1 b { color: var(--primary); }
+  .intro p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+
+  .controls { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+  .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .ctl .label { font-size: 13px; color: var(--muted); min-width: 64px; }
+  .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .seg button { min-height: 42px; padding: 0 14px; border: 0; background: transparent; color: var(--muted); font-weight: 700; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--primary); color: var(--primary-ink); }
+  .hint { margin: 0; font-size: 13px; color: var(--muted); }
+
+  /* ── 매장 화면 ── */
+  .device { border: 1px solid var(--line); border-radius: 20px; background: #0a0d1a; overflow: clip; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .topbar .brand { font-weight: 900; } .topbar .brand b { color: var(--primary); }
+  .topbar .pt { font-family: var(--num); font-weight: 800; }
+  .topbar small { color: var(--muted); font-size: 12px; margin-right: 6px; }
+  .screen { padding: 16px; display: flex; flex-direction: column; gap: 18px; }
+  .title { margin: 0; font-size: 20px; font-weight: 800; } .title .badge { font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--accent); margin-right: 6px; vertical-align: middle; }
+
+  .remain .row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+  .remain .lab { font-size: 28px; font-weight: 800; }
+  .remain .val { font-family: var(--num); font-size: 28px; color: var(--muted); }
+  .remain .val b { font-size: 64px; line-height: 1; color: var(--fg); font-weight: 800; }
+  .track { height: 22px; border-radius: 999px; background: var(--surface-2); margin-top: 10px; overflow: hidden; }
+  .track i { display: block; height: 100%; background: linear-gradient(90deg, #6d3df0, #a78bfa); border-radius: 999px; }
+
+  /* ① 탭 */
+  .tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+  .tab { flex: none; min-height: 52px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 17px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+  .tab b { font-family: var(--num); margin-left: 6px; }
+  .tab[aria-pressed="true"] { background: var(--fg); border-color: var(--fg); color: var(--bg); }
+
+  /* ② 구역 */
+  .group h3 { margin: 0; font-size: 20px; font-weight: 800; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .group h3 b { font-family: var(--num); color: var(--primary); }
+  .group h3 .sort { margin-left: auto; }
+  .sort { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .sort button { min-height: 40px; padding: 0 12px; border: 0; background: transparent; color: var(--muted); font-size: 14px; font-weight: 700; cursor: pointer; }
+  .sort button[aria-pressed="true"] { background: var(--surface-2); color: var(--fg); }
+  .sortrow { display: flex; justify-content: flex-end; }
+
+  .board { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+  .cell { position: relative; aspect-ratio: 1; min-height: 44px; border-radius: 10px; border: 1px solid rgba(255,255,255,.1); cursor: pointer; font-family: var(--num); font-weight: 800; font-size: 16px; color: #fff;
+    background: repeating-linear-gradient(135deg, rgba(255,255,255,.07) 0 6px, transparent 6px 12px), linear-gradient(160deg, #a02c3a, #d9534f); }
+  .cell[aria-pressed="true"] { outline: 4px solid var(--primary); outline-offset: 1px; }
+  .cell.taken { cursor: default; background: linear-gradient(160deg, var(--c), color-mix(in srgb, var(--c) 45%, #000)); opacity: .92; }
+  .cell.taken .r { position: absolute; right: 3px; top: 3px; font-size: 11px; padding: 0 4px; border-radius: 4px; background: rgba(0,0,0,.5); }
+  .cell.mine { outline: 3px solid var(--fg); outline-offset: 1px; }
+  .cell.mine .m { position: absolute; left: 0; right: 0; bottom: 2px; font-size: 9px; font-family: var(--font); }
+  .empty { margin: 12px 0 0; padding: 22px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 12px; }
+  .rankhead { grid-column: 1 / -1; margin: 8px 0 0; font-size: 15px; font-weight: 800; color: var(--c); }
+  .rankhead:first-child { margin-top: 0; }
+
+  .bar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--line); background: rgba(13,16,32,.96); }
+  .bar .msg { flex: 1; min-width: 160px; color: var(--muted); }
+  .btn { min-height: 52px; padding: 0 18px; border-radius: 14px; border: 0; background: var(--accent); color: #fff; font-weight: 800; }
+  .btn:disabled { opacity: .45; }
+  @media (max-width: 620px) {
+    .board { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .remain .val b { font-size: 48px; }
+  }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <h1><b>PIKU</b> 매장 · 쿠지 번호판 목업</h1>
+    <p>번호판에서 <b style="color:var(--fg)">남은 번호</b>와 <b style="color:var(--fg)">뽑힌 번호</b>를 나눠 보는 두 가지 방식입니다. 100장 쿠지 예시이고, 번호를 눌러 골라 볼 수 있습니다.</p>
+  </header>
+
+  <div class="controls">
+    <div class="ctl">
+      <span class="label">보기 방식</span>
+      <div class="seg" role="group" aria-label="보기 방식">
+        <button id="v-now" aria-pressed="false">지금 (섞여 있음)</button>
+        <button id="v-tabs" aria-pressed="true">① 탭으로 나누기</button>
+        <button id="v-split" aria-pressed="false">② 위아래로 나누기</button>
+      </div>
+    </div>
+    <p class="hint" id="hint"></p>
+  </div>
+
+  <div class="device" id="device">
+    <div class="topbar">
+      <span class="brand"><b>PIKU</b> 매장</span>
+      <span><small>검수손님 · 매장 포인트</small><span class="pt">50,000pt</span></span>
+    </div>
+    <div class="screen">
+      <h2 class="title"><span class="badge">쿠지</span>원피스 한정 쿠지 100</h2>
+      <div class="remain">
+        <div class="row"><span class="lab">남은 번호</span><span class="val"><b id="remain-n"></b> / 100</span></div>
+        <div class="track"><i id="remain-bar"></i></div>
+      </div>
+      <div id="body"></div>
+    </div>
+    <div class="bar"><div class="msg" id="bar-msg"></div><button class="btn" id="go" disabled>0장</button></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const TOTAL = 100;
+  const RANKS = { A: { label: "A상", c: "#d99a1c" }, B: { label: "B상", c: "#4f7fe0" }, C: { label: "C상", c: "#17a673" }, D: { label: "D상", c: "#c0569b" }, E: { label: "E상", c: "#6f7892" } };
+  // 뽑힌 번호(예시): 번호 → 등급. mine = 이 손님이 뽑은 번호
+  const TAKEN = {}; const MINE = new Set([12, 47, 83]);
+  const seq = [3,7,8,12,15,16,19,21,22,26,29,31,33,34,38,40,41,44,47,49,52,53,55,58,60,61,64,66,69,71,72,75,78,80,83,86,90,93,97];
+  const rk = "EEDECEEBEDEECEEDEEAEDEECEEDEBEEDEEECEDE";
+  seq.forEach((n, i) => (TAKEN[n] = rk[i]));
+  const st = { view: "tabs", tab: "open", sort: "num", selected: [] };
+  const openNumbers = () => Array.from({ length: TOTAL }, (_, i) => i + 1).filter((n) => !TAKEN[n]);
+  const takenNumbers = () => seq.slice();
+
+  const openCell = (n) => `<button class="cell" data-n="${n}" aria-pressed="${st.selected.includes(n)}" aria-label="${n}번">${n}</button>`;
+  const takenCell = (n) => { const r = RANKS[TAKEN[n]]; const mine = MINE.has(n);
+    return `<div class="cell taken${mine ? " mine" : ""}" style="--c:${r.c}" role="img" aria-label="${n}번 뽑힘, ${r.label}${mine ? ", 내 번호" : ""}">${n}<span class="r">${TAKEN[n]}</span>${mine ? '<span class="m">내 번호</span>' : ""}</div>`; };
+  const cell = (n) => (TAKEN[n] ? takenCell(n) : openCell(n));
+  function takenGrid() {
+    if (st.sort === "num") return `<div class="board">${takenNumbers().map(takenCell).join("")}</div>`;
+    return `<div class="board">${Object.keys(RANKS).map((k) => { const ns = takenNumbers().filter((n) => TAKEN[n] === k); return ns.length ? `<p class="rankhead" style="--c:${RANKS[k].c}">${RANKS[k].label} · ${ns.length}장</p>` + ns.map(takenCell).join("") : ""; }).join("")}</div>`;
+  }
+  const sortSeg = () => `<span class="sort" role="group" aria-label="뽑힌 번호 순서"><button data-sort="num" aria-pressed="${st.sort === "num"}">번호순</button><button data-sort="rank" aria-pressed="${st.sort === "rank"}">등급순</button></span>`;
+
+  function render() {
+    const open = openNumbers(), taken = takenNumbers();
+    $("remain-n").textContent = open.length; $("remain-bar").style.width = (open.length / TOTAL * 100) + "%";
+    let h = "";
+    if (st.view === "now") {
+      h = `<div class="board">${Array.from({ length: TOTAL }, (_, i) => cell(i + 1)).join("")}</div>`;
+    } else if (st.view === "tabs") {
+      const tab = (key, label, n) => `<button class="tab" data-tab="${key}" aria-pressed="${st.tab === key}">${label}<b>${n}</b></button>`;
+      h = `<div class="tabs" role="group" aria-label="번호 나눠 보기">${tab("open", "남은 번호", open.length)}${tab("taken", "뽑힌 번호", taken.length)}${tab("all", "전체", TOTAL)}</div>`;
+      if (st.tab === "open") h += open.length ? `<div class="board">${open.map(openCell).join("")}</div>` : `<p class="empty">남은 번호가 없어요.</p>`;
+      else if (st.tab === "taken") h += `<div class="sortrow" style="margin-top:12px">${sortSeg()}</div>` + takenGrid();
+      else h += `<div class="board">${Array.from({ length: TOTAL }, (_, i) => cell(i + 1)).join("")}</div>`;
+    } else {
+      h = `<section class="group"><h3>남은 번호 <b>${open.length}</b></h3><div class="board">${open.map(openCell).join("")}</div></section>
+           <section class="group" style="margin-top:26px"><h3>뽑힌 번호 <b>${taken.length}</b>${sortSeg()}</h3>${takenGrid()}</section>`;
+    }
+    $("body").innerHTML = h;
+    $("hint").textContent = st.view === "now" ? "지금: 1번부터 순서대로, 뽑힌 번호와 남은 번호가 한 판에 섞여 있습니다."
+      : st.view === "tabs" ? "① 번호판 위에 탭 세 개. 처음에는 \"남은 번호\"만 보이고, \"뽑힌 번호\"를 누르면 어떤 번호에서 어떤 등급이 나갔는지만 봅니다."
+      : "② 한 화면에 위는 남은 번호, 아래는 뽑힌 번호. 누르지 않아도 둘 다 보이지만, 번호가 많으면 뽑힌 번호가 아래로 멀어집니다.";
+    const n = st.selected.length;
+    $("bar-msg").textContent = n ? st.selected.map((x) => x + "번").join(" · ") : "번호를 눌러 고르세요. 한 번에 최대 5장까지 고를 수 있어요.";
+    $("go").disabled = !n; $("go").textContent = n ? `${n}장 뽑기 · ${(n * 1000).toLocaleString("ko-KR")}pt` : "0장";
+  }
+  $("device").addEventListener("click", (e) => {
+    const t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.n) { const n = Number(t.dataset.n), i = st.selected.indexOf(n); if (i >= 0) st.selected.splice(i, 1); else if (st.selected.length < 5) { st.selected.push(n); st.selected.sort((a, b) => a - b); } render(); }
+    else if (t.dataset.tab) { st.tab = t.dataset.tab; render(); }
+    else if (t.dataset.sort) { st.sort = t.dataset.sort; render(); }
+  });
+  const views = [["v-now", "now"], ["v-tabs", "tabs"], ["v-split", "split"]];
+  views.forEach(([id, v]) => $(id).addEventListener("click", () => { st.view = v; views.forEach(([i]) => $(i).setAttribute("aria-pressed", String(i === id))); render(); }));
+  render();
+})();
+</script>
