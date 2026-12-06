@@ -53,7 +53,7 @@
   /* 판 */
   .play { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "ladder"; align-items: start; }
   @media (min-width: 780px) {
-    .play { grid-template-columns: 330px minmax(0, 1fr); grid-template-areas: "ladder stage"; gap: 22px; }
+    .play { grid-template-columns: 360px minmax(0, 1fr); grid-template-areas: "ladder stage"; gap: 22px; }
     .pips { display: none !important; }
   }
   .panel { border: 1px solid var(--line); border-radius: 20px; background: #0a0d1a; }
@@ -162,15 +162,15 @@
 
   <header class="intro">
     <div class="row"><h1>12단계 쿠지 도전</h1><span class="tag">목업 · 숫자는 모두 예시</span></div>
-    <p>쿠지 두 장 가운데 한 장을 엽니다. 통과가 나오면 다음 단계로 올라가고, 꽝이 나오면 그 판은 끝납니다. 12단계까지 있습니다.</p>
+    <p>쿠지 두 장 가운데 한 장을 엽니다. 통과가 나오면 받고 멈추거나 다음 단계에 도전합니다. 도전하다 꽝이 나오면 그때까지의 보상이 모두 사라집니다. 12단계까지 있습니다.</p>
   </header>
 
   <section class="controls" aria-label="목업 조절">
     <div class="ctl">
       <span class="label">꽝이 나오면</span>
       <div class="seg" role="group" aria-label="꽝이 나왔을 때 규칙">
-        <button type="button" id="rule-keep" aria-pressed="true">① 통과한 데까지 받기</button>
-        <button type="button" id="rule-allin" aria-pressed="false">② 전부 잃기 · 멈추고 받기 가능</button>
+        <button type="button" id="rule-allin" aria-pressed="true">② 전부 잃기 · 멈추고 받기 (정함)</button>
+        <button type="button" id="rule-keep" aria-pressed="false">① 통과한 데까지 받기 (비교)</button>
       </div>
     </div>
     <div class="ctl">
@@ -236,15 +236,20 @@
 
   var LAST = 12;
   var ENTRY = 1000;                                     /* 참가 포인트 (예시) */
-  var REWARD = [100, 200, 400, 800, 1500, 3000, 6000, 12000, 25000, 50000, 100000, 300000];   /* 단계별 보상 (예시) */
+  /* 단계별 보상 (예시). ②는 어느 단계에서 멈춰도 평균 지급이 비슷하도록 단계마다 두 배씩 올린 표 */
+  var REWARDS = {
+    allin: [1500, 3000, 6000, 12000, 24000, 48000, 96000, 190000, 380000, 760000, 1500000, 3000000],
+    keep:  [100, 200, 400, 800, 1500, 3000, 6000, 12000, 25000, 50000, 100000, 300000]
+  };
+  function R(k) { return REWARDS[S.rule][k - 1]; }      /* k단계 보상 */
   var SIDE = ["왼쪽", "오른쪽"];
   var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* phase: pick(고르는 중) → opening(여는 중) → passed | failed | cleared(12단계 통과) | cashed(멈추고 받음) */
-  var S = { stage: 1, phase: "pick", rule: "keep", odds: "half", pick: null, pass: null, otherShown: false };
+  var S = { stage: 1, phase: "pick", rule: "allin", odds: "half", pick: null, pass: null, otherShown: false };
   var timer = 0;
 
-  function secured() { return S.stage > 1 ? REWARD[S.stage - 2] : 0; }   /* 이번 단계에 들어오기 전에 통과해 둔 보상 */
+  function secured() { return S.stage > 1 ? R(S.stage - 1) : 0; }   /* 이번 단계에 들어오기 전에 통과해 둔 보상 */
 
   /* ── 사다리 ── */
   function paintLadder() {
@@ -260,7 +265,7 @@
       var winRow = (S.phase === "cleared" || S.phase === "cashed") ? S.stage
                  : (S.phase === "failed" && S.rule === "keep" && S.stage > 1) ? S.stage - 1 : 0;
       if (k === winRow) { cls += " win"; chip = "받음"; }
-      html += '<li class="' + cls.trim() + '"><span class="n">' + k + '</span><span class="r">' + fmt(REWARD[k - 1]) + ' pt</span>' +
+      html += '<li class="' + cls.trim() + '"><span class="n">' + k + '</span><span class="r">' + fmt(R(k)) + ' pt</span>' +
               '<span class="chip">' + chip + '</span><span class="o">' + fmt(Math.pow(2, k)) + '명 중 1명</span></li>';
     }
     $("ladder").innerHTML = html;
@@ -314,7 +319,7 @@
   /* ── 머리·안내·버튼 ── */
   function paintText() {
     $("stage-no").innerHTML = "<span>" + S.stage + "</span>단계";
-    var r = REWARD[S.stage - 1];
+    var r = R(S.stage);
     var sub = "통과하면 <b>" + fmt(r) + " pt</b>";
     if (S.stage > 1 && (S.phase === "pick" || S.phase === "opening")) {
       sub += S.rule === "keep" ? " · 이미 받기로 된 것 <b>" + fmt(secured()) + " pt</b>" : " · 꽝이면 <b>" + fmt(secured()) + " pt</b>가 사라져요";
@@ -338,7 +343,7 @@
       else msg = "꽝이에요. 이번 판에 받는 포인트가 없어요.";
       btns = '<button type="button" class="btn main" id="act-again">처음부터 다시</button>';
     } else if (S.phase === "cleared") {
-      msg = "12단계를 모두 통과했어요! <b>" + fmt(REWARD[LAST - 1]) + " pt</b>를 받아요.";
+      msg = "12단계를 모두 통과했어요! <b>" + fmt(R(LAST)) + " pt</b>를 받아요.";
       btns = '<button type="button" class="btn main" id="act-again">처음부터 다시</button>';
     } else if (S.phase === "cashed") {
       msg = S.stage + "단계에서 멈추고 <b>" + fmt(r) + " pt</b>를 받았어요.";
@@ -357,14 +362,15 @@
   function paintNumbers() {
     var pct = function (v) { return Math.round(v / ENTRY * 100); };
     if (S.rule === "keep") {
-      var sum = REWARD[LAST - 1] / Math.pow(2, LAST);
-      for (var k = 1; k < LAST; k++) sum += REWARD[k - 1] / Math.pow(2, k + 1);
+      var sum = R(LAST) / Math.pow(2, LAST);
+      for (var k = 1; k < LAST; k++) sum += R(k) / Math.pow(2, k + 1);
       $("avg").innerHTML = "① 규칙과 이 보상표라면 한 판에 평균 <b>" + fmt(sum) + " pt</b>를 내줍니다. 참가 " + fmt(ENTRY) + " pt의 <b>" + pct(sum) + "%</b>입니다.";
     } else {
       var lo = Infinity, hi = 0;
-      for (var j = 1; j <= LAST; j++) { var v = REWARD[j - 1] / Math.pow(2, j); lo = Math.min(lo, v); hi = Math.max(hi, v); }
-      $("avg").innerHTML = "② 규칙과 이 보상표라면 손님이 어느 단계에서 멈추느냐에 따라 한 판에 평균 <b>" + fmt(lo) + "~" + fmt(hi) + " pt</b>를 내줍니다. 참가 " +
-        fmt(ENTRY) + " pt의 <b>" + pct(lo) + "~" + pct(hi) + "%</b>입니다. ①과 같은 보상표를 쓰면 훨씬 적게 나가므로 보상표를 따로 잡아야 합니다.";
+      for (var j = 1; j <= LAST; j++) { var v = R(j) / Math.pow(2, j); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+      $("avg").innerHTML = "② 규칙과 이 보상표라면 손님이 어느 단계에서 멈추든 한 판에 평균 <b>" + fmt(lo) + "~" + fmt(hi) + " pt</b>를 내줍니다. 참가 " +
+        fmt(ENTRY) + " pt의 <b>" + pct(lo) + "~" + pct(hi) + "%</b>입니다. 어디서 멈춰도 비슷하게 나가려면 보상이 단계마다 두 배쯤 올라야 하고, 그래서 12단계 보상이 참가 포인트의 <b>" +
+        fmt(R(LAST) / ENTRY) + "</b>배가 됩니다.";
     }
   }
 
@@ -412,7 +418,7 @@
   /* 새 버전으로 바뀌어도 하던 판을 이어 가게 */
   function start(saved) {
     if (saved && saved.stage >= 1 && saved.stage <= LAST && typeof saved.phase === "string") {
-      S = { stage: saved.stage, phase: saved.phase, rule: saved.rule === "allin" ? "allin" : "keep",
+      S = { stage: saved.stage, phase: saved.phase, rule: saved.rule === "keep" ? "keep" : "allin",
             odds: ["half", "pass", "fail"].indexOf(saved.odds) >= 0 ? saved.odds : "half",
             pick: saved.pick === 0 || saved.pick === 1 ? saved.pick : null, pass: saved.pass === true ? true : saved.pass === false ? false : null,
             otherShown: !!saved.otherShown };
