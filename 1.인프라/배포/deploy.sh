@@ -8,6 +8,11 @@ cd "$(dirname "$0")"
 
 services=("$@"); [ ${#services[@]} -eq 0 ] && services=(api admin store)
 
+# 컨테이너를 새로 만들면 이전 로그가 사라진다. 배포 전에 날짜별로 떠 둔다(~/log-backup/daily). 건너뛰려면 SKIP_LOG_BACKUP=1
+if [ "${SKIP_LOG_BACKUP:-}" != 1 ]; then
+  ./log-backup.sh || { echo "로그 백업에 실패해 배포를 멈춘다. 원인을 보고 다시 하거나 SKIP_LOG_BACKUP=1 로 건너뛴다"; exit 1; }
+fi
+
 docker compose pull "${services[@]}"
 
 if printf '%s\n' "${services[@]}" | grep -qx api; then
