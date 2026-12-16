@@ -18,7 +18,8 @@ for t in "${targets[@]}"; do
       dir="$ROOT/piku_api"; image="$REG/piku-api"
       # jar는 밖에서 만든다(Dockerfile이 build/libs/*.jar만 복사). bootJar는 테스트까지 돈다
       (cd "$dir" && ./gradlew bootJar -q)
-      docker build --platform "$PLATFORM" -t "$image:latest" -t "$image:$(tag_of "$dir")" "$dir"
+      # 프로그램 버전(커밋 번호)을 이미지에 넣는다. 뽑기 기록과 기록 사슬에 남는다 (CR-21)
+      docker build --platform "$PLATFORM" --build-arg APP_VERSION="$(tag_of "$dir")" -t "$image:latest" -t "$image:$(tag_of "$dir")" "$dir"
       ;;
     admin|store)
       [ "$t" = admin ] && dir="$ROOT/piku_admin" || dir="$ROOT/piku_shop"
